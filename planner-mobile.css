@@ -21,19 +21,24 @@
   .scene-toolbar{position:relative}
   .selection-toolbar{display:none}
   .sidebar-right .sidebar-title{display:none}
-  .sidebar-right>.summary{margin-top:16px}
+  .sidebar-right>.summary{margin-top:14px;border-top:0;padding-top:2px}
   .sidebar-right{min-height:0}
   .mobile-planner-dock{
-    position:fixed;display:flex;flex-direction:column;gap:7px;
+    position:fixed;display:flex;flex-direction:column;gap:6px;
     bottom:calc(8px + env(safe-area-inset-bottom,0px));left:10px;right:10px;
-    z-index:70;padding:9px 10px 10px;background:linear-gradient(115deg,#291735,#432b4c);
+    z-index:70;padding:8px 10px 9px;background:linear-gradient(115deg,#291735,#432b4c);
     border:1px solid #c3a06c;border-radius:15px;
     box-shadow:0 9px 31px #1a102a70;
     color:#fff4df
   }
-  .mobile-dock-selection{display:flex;align-items:center;justify-content:center;
-    gap:7px;font-size:11px;font-weight:800;line-height:1.15;letter-spacing:.02em}
-  .mobile-dock-dot{display:inline-block;width:7px;height:7px;border-radius:50%;
+  .mobile-dock-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .mobile-dock-selection{display:flex;align-items:center;justify-content:flex-start;
+    gap:6px;font-size:11px;font-weight:800;line-height:1.15;letter-spacing:.01em;min-width:0;overflow:hidden}
+  .mobile-dock-summary{color:#ebd4a7;font-weight:700;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mobile-dock-quote{flex:0 0 auto;padding:4px 10px;border-radius:999px;border:1px solid #e6cb97;
+    background:linear-gradient(150deg,#ebd096,#bf914a);color:#2b1936;font-size:11px;font-weight:800;line-height:1.2}
+  .mobile-dock-quote:disabled{opacity:.42;background:#ffffff14;color:#d6c5dc;border-color:#ffffff24}
+  .mobile-dock-dot{display:inline-block;flex:0 0 7px;width:7px;height:7px;border-radius:50%;
     background:#cfaa69;box-shadow:0 0 0 2px #cfaa6933}
   .mobile-dock-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
   .mobile-dock-buttons button{

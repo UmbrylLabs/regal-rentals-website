@@ -6,17 +6,17 @@
   <meta name="color-scheme" content="light">
   <meta name="darkreader-lock">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Regal Rentals offers tables, white folding chairs and event canopies for your next party. Browse rentals, explore packages, and request a personalized quote online.">
+  <meta name="description" content="Regal Rentals offers tables, white folding chairs and event canopies for your next party. Browse rentals, design your layout in 3D, and request a personalized quote online.">
   <meta property="og:title" content="Regal Rentals | Party Rentals Made Simple">
-  <meta property="og:description" content="Tables, chairs, and canopies for celebrations big and small.">
+  <meta property="og:description" content="Tables, chairs, and canopies for celebrations big and small — plus an interactive 3D backyard planner.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://regal.rentals/">
+  <meta property="og:image" content="https://regal.rentals/assets/pkg-party.jpg">
   <title>Regal Rentals | Party Rentals Made Simple</title>
   <link rel="canonical" href="https://regal.rentals/">
   <link rel="icon" href="/assets/regal-compact-rr.svg?v=gold-20261013" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://images.pexels.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
   <!-- Critical layout stays legible while external CSS loads. -->
   <style>
@@ -42,14 +42,14 @@
     @media(min-width:800px){.products-grid,.packages-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:49px;padding:13px 21px;border-radius:5px;font-weight:700}
     .btn--primary{color:#fff;background:#2c1745}
-    @media(max-width:760px){.main-nav{display:none}.hero__content{padding:52px 0}.hero h1{max-width:390px}}
+    @media(max-width:920px){.main-nav{display:none}.hero__content{padding:52px 0}.hero h1{max-width:390px}}
   </style>
-  <!-- Unique asset names avoid stale cached styles/scripts from previous launches. -->
-  <link rel="stylesheet" href="/regal-home-20261009.css?v=20261013-light-only">
-  <link rel="stylesheet" href="/regal-storefront-v2.css?v=20261014-pickup-options">
-  <link rel="stylesheet" href="/regal-catalog-v3.css?v=20261013-quote-subtotal">
-  <link rel="stylesheet" href="/regal-identity-v2.css?v=20261013-matched-gold">
-  <script src="/regal-catalog-v3.js?v=20261014-required-items" defer></script>
+  <!-- Versioned asset URLs ensure mobile and edge caches serve fresh updates immediately. -->
+  <link rel="stylesheet" href="/regal-home-20261009.css?v=20261129-ux1">
+  <link rel="stylesheet" href="/regal-storefront-v2.css?v=20261129-ux1">
+  <link rel="stylesheet" href="/regal-catalog-v3.css?v=20261129-ux1">
+  <link rel="stylesheet" href="/regal-identity-v2.css?v=20261129-ux1">
+  <script src="/regal-catalog-v3.js?v=20261129-ux1" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
@@ -63,7 +63,7 @@
       <a href="#equipment">Browse Rentals</a>
       <a href="#packages">Packages</a>
       <a href="#how-it-works">How it works</a>
-      <a href="/planner" aria-label="Open the interactive 3D event planner">3D Planner</a>
+      <a href="/planner" class="nav-planner-pill" aria-label="Open the interactive 3D event planner"><span aria-hidden="true">✦</span> 3D Planner</a>
       <a class="nav-request" href="#quote">Request a quote <span aria-hidden="true">↗</span></a>
     </nav>
     <button class="menu-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu"><span class="menu-toggle__lines" aria-hidden="true">☰</span></button>
@@ -71,16 +71,17 @@
 </header>
 <main id="content">
   <section class="hero" aria-labelledby="hero-title">
-    <div class="hero__photo" role="img" aria-label="Outdoor event inspiration with white chairs and tables beneath a white canopy"></div>
+    <div class="hero__photo" role="img" aria-label="Outdoor event inspiration with white chairs and round tables set on a sunlit garden lawn"></div>
     <div class="hero__wash" aria-hidden="true"></div>
     <div class="site-wrap hero__content">
       <div class="hero__eyebrow">EVENTS ARE BETTER TOGETHER</div>
       <h1 id="hero-title">Party Rentals<br>Made Simple.</h1>
-      <p class="hero__lead">Tables, chairs, and canopies for birthdays, backyard parties, family gatherings, and more.</p>
+      <p class="hero__lead">Clean white folding chairs, banquet tables, and commercial canopies for birthdays, backyard dinners, graduations, and family celebrations.</p>
       <div class="hero__actions">
         <a href="#equipment" class="btn btn--primary">Shop Rentals <span aria-hidden="true">→</span></a>
         <a href="#quote" class="btn btn--outline">Request a Quote</a>
       </div>
+      <a href="/planner" class="hero__planner-callout"><span aria-hidden="true">✦</span> Want to see how everything fits? <strong>Design your yard in 3D →</strong></a>
       <p class="hero__photo-note">Event inspiration photo · Product images are illustrative</p>
     </div>
   </section>
@@ -89,15 +90,15 @@
     <div class="site-wrap trust__grid">
       <div class="trust__item">
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="5" y="7" width="22" height="21" rx="3"/><path d="M10 4v6M22 4v6M5 14h22M11 20h4"/></svg>
-        <div><strong>Simple booking</strong><span>Tell us what you need. We'll put together your quote.</span></div>
+        <div><strong>Simple, zero-obligation quote</strong><span>Pick your rentals &amp; dates — no payment required to inquire.</span></div>
       </div>
       <div class="trust__item">
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="12"/><path d="m9 16 5 5 9-10"/></svg>
-        <div><strong>Honest availability</strong><span>We confirm every rental before you commit.</span></div>
+        <div><strong>Personally verified stock</strong><span>We confirm exact availability &amp; clean gear before you commit.</span></div>
       </div>
       <div class="trust__item">
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M3 9h17v15H3zM20 14h5l4 5v5h-9z"/><circle cx="9" cy="25" r="3"/><circle cx="25" cy="25" r="3"/></svg>
-        <div><strong>Delivery &amp; setup</strong><span>Ask about convenient options for your event.</span></div>
+        <div><strong>Flexible pickup or delivery</strong><span>Choose easy customer pickup or convenient delivery &amp; setup.</span></div>
       </div>
     </div>
   </section>
@@ -108,9 +109,9 @@
         <div>
           <span class="kicker">THE REGAL COLLECTION</span>
           <h2 id="equipment-title">Find your perfect<br>party setup.</h2>
-          <p>Browse the essentials, pick your quantities, and build a quote that fits your event.</p>
+          <p>Browse essentials with helpful guest-count sizing, adjust quantities in one tap, and build a quote tailored to your celebration.</p>
         </div>
-        <div class="catalog-intro__aside"><span class="catalog-intro__sparkle" aria-hidden="true">✦</span><strong>Made for moments<br>worth celebrating.</strong><span>Mix and match rentals or start with a ready-made package.</span></div>
+        <div class="catalog-intro__aside"><span class="catalog-intro__sparkle" aria-hidden="true">✦</span><strong>Not sure how much fits?</strong><span>Open our <a href="/planner" style="text-decoration:underline;color:#29163f;font-weight:700;">interactive 3D Planner</a> to test tables &amp; tents on your exact lawn size.</span></div>
       </header>
 
       <div class="catalog-toolbar" aria-label="Browse rentals by category">
@@ -132,55 +133,55 @@
 
       <div class="catalog-group catalog-group--equipment" id="catalog-equipment-group" aria-labelledby="catalog-equipment-heading">
         <div class="catalog-group__header">
-          <h3 id="catalog-equipment-heading">Equipment</h3>
-          <span>Choose what you need, in whatever quantity you'd like to request.</span>
+          <h3 id="catalog-equipment-heading">Individual Equipment</h3>
+          <span>Mix and match any quantity — we confirm availability personally.</span>
         </div>
         <div class="products-grid" id="storefront-products" aria-live="polite">
         <article class="product-card">
           <div class="product-card__image"><img loading="lazy" src="/assets/regal-chair.svg" alt="Illustration of a white folding chair" width="420" height="290"></div>
-          <div class="product-card__details"><h3>White Folding Chairs</h3><p>Comfortable, classic seating for almost any occasion.</p><span class="availability-note">Up to 100 chairs</span><a data-item="White folding chairs" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
+          <div class="product-card__details"><span class="capacity-pill">1 seat · Contoured DuraMax</span><h3>White Folding Chairs</h3><p>Comfortable, classic seating for ceremonies, dining, and backyard gatherings.</p><span class="availability-note">Up to 100 chairs</span><a data-item="White folding chairs" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="product-card">
           <div class="product-card__image"><img loading="lazy" src="/assets/regal-round-table.svg" alt="Illustration of a 60-inch round folding table" width="420" height="290"></div>
-          <div class="product-card__details"><h3>60″ Round Tables</h3><p>Room for guests to gather, dine, and enjoy.</p><span class="availability-note">Up to 8 tables</span><a data-item="60-inch round tables" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
+          <div class="product-card__details"><span class="capacity-pill">Seats 8–10 guests · 5 ft round</span><h3>60″ Round Tables</h3><p>Spacious round dining tables where everyone at the table can talk effortlessly.</p><span class="availability-note">Up to 8 tables</span><a data-item="60-inch round tables" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="product-card">
           <div class="product-card__image"><img loading="lazy" src="/assets/regal-rectangle-table.svg" alt="Illustration of a 6-foot rectangle folding table" width="420" height="290"></div>
-          <div class="product-card__details"><h3>6′ Rectangle Tables</h3><p>Perfect for food stations, gifts, and displays.</p><span class="availability-note">Up to 2 tables</span><a data-item="6-foot rectangle tables" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
+          <div class="product-card__details"><span class="capacity-pill">6 ft buffet · Seats 6–8</span><h3>6′ Rectangle Tables</h3><p>Perfect for food buffets, dessert bars, drinks, gifts, and family-style dining.</p><span class="availability-note">Up to 2 tables</span><a data-item="6-foot rectangle tables" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="product-card product-card--canopy">
           <div class="product-card__image"><img loading="lazy" src="/assets/regal-canopy-10.svg" alt="Illustration of a 10-by-10-foot white pop-up canopy" width="420" height="290"></div>
-          <div class="product-card__details"><h3>10×10 Pop-Up Canopy</h3><p>Easy shade for parties and outdoor gatherings.</p><a data-item="10x10 canopy" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
+          <div class="product-card__details"><span class="capacity-pill">100 sq ft shade · ~1–2 tables</span><h3>10×10 Pop-Up Canopy</h3><p>Crisp white shade cover for serving stations, check-in tables, and intimate patios.</p><a data-item="10x10 canopy" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="product-card product-card--canopy">
           <div class="product-card__image"><img loading="lazy" src="/assets/regal-canopy-20.svg" alt="Illustration of a 10-by-20-foot white pop-up canopy" width="420" height="290"></div>
-          <div class="product-card__details"><h3>10×20 Eurmax Canopy</h3><p>More covered space for your outdoor event.</p><a data-item="10x20 canopy" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
+          <div class="product-card__details"><span class="capacity-pill">200 sq ft shade · Up to ~32 seated</span><h3>10×20 Eurmax Canopy</h3><p>Commercial-grade covered space for multi-table dining, buffets, and sunny afternoons.</p><a data-item="10x20 canopy" href="#quote">Add to Quote <span aria-hidden="true">→</span></a></div>
         </article>
         </div>
       </div>
 
       <section class="catalog-group catalog-group--packages" id="packages" aria-labelledby="packages-title">
         <div class="catalog-group__header">
-          <div><span class="catalog-group__eyebrow">A HEAD START ON YOUR EVENT</span><h3 id="packages-title">Easy event packages</h3></div>
-          <span>Choose a bundle and customize quantities in your quote.</span>
+          <div><span class="catalog-group__eyebrow">POPULAR GUEST BUNDLES</span><h3 id="packages-title">Easy event packages</h3></div>
+          <span>Start with a proven guest bundle and fine-tune quantities in your quote.</span>
         </div>
         <div class="packages-grid" id="storefront-packages" aria-live="polite">
         <article class="package-card">
           <div class="package-card__picture package-card__picture--backyard" aria-hidden="true"></div>
-          <div class="package-card__body"><span class="package-card__label">SMALL GATHERINGS</span><h3>Backyard Essentials</h3>
-          <ul><li>2 round tables</li><li>16 folding chairs</li><li>Optional extras</li></ul>
+          <div class="package-card__body"><span class="package-card__label">SMALL GATHERINGS · ~16 GUESTS</span><h3>Backyard Essentials</h3>
+          <ul><li>2 × 60″ round tables</li><li>16 × white folding chairs</li><li>Optional canopy or buffet add-ons</li></ul>
           <a href="#quote" data-package="Backyard Essentials">Request This Package <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="package-card">
           <div class="package-card__picture package-card__picture--party" aria-hidden="true"></div>
-          <div class="package-card__body"><span class="package-card__label">MORE ROOM TO CELEBRATE</span><h3>Party Ready</h3>
-          <ul><li>4 round tables</li><li>32 folding chairs</li><li>Canopy available as an add-on</li></ul>
+          <div class="package-card__body"><span class="package-card__label">MOST POPULAR · ~32 GUESTS</span><h3>Party Ready</h3>
+          <ul><li>4 × 60″ round tables</li><li>32 × white folding chairs</li><li>Canopy available as an add-on</li></ul>
           <a href="#quote" data-package="Party Ready">Request This Package <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="package-card">
           <div class="package-card__picture package-card__picture--shade" aria-hidden="true"></div>
-          <div class="package-card__body"><span class="package-card__label">COVERED OUTDOOR SPACE</span><h3>Shade &amp; Serve</h3>
-          <ul><li>1 × 10×20 canopy</li><li>2 rectangle tables</li><li>Optional seating</li></ul>
+          <div class="package-card__body"><span class="package-card__label">COVERED BUFFET &amp; LOUNGE</span><h3>Shade &amp; Serve</h3>
+          <ul><li>1 × 10×20 commercial canopy</li><li>2 × 6′ rectangle tables</li><li>Optional guest seating</li></ul>
           <a href="#quote" data-package="Shade & Serve">Request This Package <span aria-hidden="true">→</span></a></div>
         </article>
         </div>
@@ -194,13 +195,38 @@
     </div>
   </section>
 
+  <!-- Interactive 3D Design Studio Spotlight -->
+  <section class="studio-spotlight" id="studio-showcase" aria-labelledby="studio-spotlight-title">
+    <div class="site-wrap">
+      <div class="studio-spotlight__card">
+        <div class="studio-spotlight__copy">
+          <span class="kicker">INTERACTIVE 3D DESIGN STUDIO</span>
+          <h2 id="studio-spotlight-title">See how tables, chairs &amp; tents fit in your yard.</h2>
+          <p>Enter your lawn width and length, drop in life-size 3D rentals or start from a 1-click guest template, and send your finished layout straight into your quote.</p>
+          <div class="studio-spotlight__presets" aria-label="Quick-start 3D templates">
+            <a href="/planner?preset=backyard-16" class="studio-preset-chip">16-Guest Dinner ↗</a>
+            <a href="/planner?preset=party-32" class="studio-preset-chip">32-Guest Tent Party ↗</a>
+            <a href="/planner?preset=ceremony-24" class="studio-preset-chip">24-Seat Ceremony ↗</a>
+          </div>
+          <div class="studio-spotlight__actions">
+            <a href="/planner" class="btn btn--primary">Open 3D Event Planner <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <div class="studio-spotlight__visual">
+          <img src="/assets/pkg-shade.jpg" alt="Sunlit 10x20 white canopy and serving tables arranged on a green lawn" loading="lazy" width="1100" height="614">
+          <div class="studio-spotlight__badge"><span aria-hidden="true">✦</span> True-to-scale 5 ft lawn grid · Instant quote transfer</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="how-section" id="how-it-works" aria-labelledby="how-title">
     <div class="site-wrap how-section__grid">
-      <div><span class="kicker">HOW IT WORKS</span><h2 id="how-title">Your event, without<br>the hassle.</h2><p>You'll work directly with us from your first question to your confirmed booking.</p></div>
+      <div><span class="kicker">HOW IT WORKS</span><h2 id="how-title">Your event, without<br>the hassle.</h2><p>You'll work directly with us from your first question to your confirmed booking — with clear communication at every step.</p></div>
       <ol class="how-steps">
-        <li><span>01</span><div><strong>Tell us what you need.</strong><p>Select equipment, your date, and event location.</p></div></li>
-        <li><span>02</span><div><strong>Get a personalized quote.</strong><p>We'll verify availability and send the total cost.</p></div></li>
-        <li><span>03</span><div><strong>Confirm your reservation.</strong><p>Sign the agreement and pay securely through the link we send.</p></div></li>
+        <li><span>01</span><div><strong>Tell us what you need.</strong><p>Pick items above (or design in our 3D Planner), choose your dates, and select pickup or delivery.</p></div></li>
+        <li><span>02</span><div><strong>Get a personalized quote.</strong><p>We verify real inventory availability for your dates and email an itemized quote.</p></div></li>
+        <li><span>03</span><div><strong>Confirm when you're ready.</strong><p>Review and e-sign your rental agreement online and pay securely via the link we send.</p></div></li>
       </ol>
     </div>
   </section>
@@ -209,7 +235,12 @@
     <div class="site-wrap quote__layout">
       <div class="quote__intro">
         <span class="kicker">REQUEST A QUOTE</span><h2 id="quote-title">Tell us about<br>your event.</h2>
-        <p>Share a few details and we'll get back to you with a custom quote and availability.</p>
+        <p>Share a few details and we'll get back to you promptly with availability and a clear, custom quote.</p>
+        <ul class="quote__promises">
+          <li>✓ No payment required to request a quote</li>
+          <li>✓ Adjust quantities anytime before booking</li>
+          <li>✓ Clean, inspected event-ready equipment</li>
+        </ul>
         <div class="quote__email"><span>Prefer email?</span><a href="mailto:bookings@regal.rentals">bookings@regal.rentals ↗</a></div>
         <p class="quote__disclaimer">Sending an inquiry doesn't reserve equipment. We confirm all bookings personally.</p>
       </div>
@@ -264,7 +295,10 @@
   <div class="site-wrap site-footer__top">
     <a class="site-brand site-brand--footer site-brand--footer-split" href="#top" aria-label="Regal Rentals home"><img class="site-brand__shield" src="/assets/regal-shield-transparent-20261013.svg?v=gold-20261013" alt="" aria-hidden="true" width="1122" height="1402"><img class="site-brand__wordmark" src="/assets/regal-wordmark-footer-gold-20261013.svg" alt="Regal Rentals" width="2172" height="724"></a>
     <p>Tables. Chairs. Canopies.<br>Great events start here.</p>
-    <a class="site-footer__email" href="mailto:bookings@regal.rentals">bookings@regal.rentals</a>
+    <div class="site-footer__links">
+      <a href="/planner" class="site-footer__planner">✦ 3D Event Planner</a>
+      <a class="site-footer__email" href="mailto:bookings@regal.rentals">bookings@regal.rentals</a>
+    </div>
   </div>
   <div class="site-wrap site-footer__bottom"><span>© <span id="year">2026</span> Regal Rentals. All rights reserved.</span><span>Quotes and availability confirmed individually.</span></div>
 </footer>

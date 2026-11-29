@@ -165,12 +165,49 @@
     if(s==='canopy'||s==='tent')return /10\s*[x×]\s*20/i.test(p.name)?'/assets/regal-canopy-20.svg':'/assets/regal-canopy-10.svg';
     return '/assets/regal-official-shield.webp';
   };
+  const capacityHintFor=p=>{
+    const text=(String(p.name||'')+' '+String(p.style||'')).toLowerCase();
+    if(/round/.test(text))return 'Seats 8–10 guests · 5 ft round';
+    if(/rect|6\s*(?:ft|'|foot)/.test(text))return '6 ft buffet · Seats 6–8';
+    if(/10\s*[x×]\s*20/.test(text))return '200 sq ft shade · Up to ~32 seated';
+    if(/10\s*[x×]\s*10/.test(text))return '100 sq ft shade · ~1–2 tables';
+    if(/canop|tent|shade/.test(text))return 'Commercial event shade';
+    if(/chair|seat/.test(text))return '1 seat · Contoured folding';
+    return '';
+  };
+  const packagePhotoFor=(pkg,idx=0)=>{
+    const itemNames=(pkg.items||[]).map(it=>products.find(p=>p.id===it.productId)?.name||'').join(' ');
+    const text=(String(pkg.name||'')+' '+String(pkg.description||'')+' '+itemNames).toLowerCase();
+    if(/shade|canop|tent|serve|cover/.test(text))return '/assets/pkg-shade.jpg';
+    if(/party|32|40|50|large|celebrat/.test(text))return '/assets/pkg-party.jpg';
+    if(/backyard|16|small|dinner|essential/.test(text))return '/assets/pkg-backyard.jpg';
+    return ['/assets/pkg-backyard.jpg','/assets/pkg-party.jpg','/assets/pkg-shade.jpg'][idx%3];
+  };
   const safePhoto=(value, fallback)=>{
-    if(typeof value !=='string')return fallback;
+    if(typeof value !=='string'||!value.trim())return fallback;
     if(/^\/assets\/[a-zA-Z0-9/_-]+\.(png|jpeg|jpg|webp|svg)$/i.test(value))return value;
     if(/^\/api\/public\/product-photo\?id=[a-z0-9_-]{4,101}&v=[0-9]{10,16}$/i.test(value))return value;
     try {const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href;}catch{}
     return fallback;
+  };
+  let toastNode=null,toastTimer=null;
+  const showToast=msg=>{
+    if(typeof document==='undefined'||!document.body)return;
+    if(!toastNode){
+      toastNode=document.createElement('div');
+      toastNode.className='regal-toast';
+      toastNode.setAttribute('role','status');
+      toastNode.setAttribute('aria-live','polite');
+      toastNode.hidden=true;
+      toastNode.addEventListener('click',e=>{
+        if(e.target.closest('a')){toastNode.hidden=true;}
+      });
+      document.body.appendChild(toastNode);
+    }
+    toastNode.innerHTML='<span class="regal-toast__check" aria-hidden="true">✓</span><span>'+esc(msg)+'</span><a href="#quote">View quote ↓</a>';
+    toastNode.hidden=false;
+    if(toastTimer)clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>{if(toastNode)toastNode.hidden=true;},3600);
   };
   const setStatus=(msg,error=false)=>{
     if(!status)return;status.textContent=msg;status.classList.toggle('form-status--error',error);
@@ -248,9 +285,38 @@
   syncRentalDates();
   syncServices();
 
+  function syncCardBadges() {
+    productGrid?.querySelectorAll('[data-card-product-id]').forEach(card=>{
+      const id=card.dataset.cardProductId;
+      const qty=cart.get(id)||0;
+      card.classList.toggle('is-in-quote',qty>0);
+      const badge=card.querySelector('[data-in-quote-badge]');
+      if(badge){badge.hidden=qty<=0;badge.textContent=qty>0?'✓ '+qty+' in quote':'';}
+      const btn=card.querySelector('[data-product-add]');
+      if(btn){
+        btn.innerHTML=qty>0
+          ? 'In Quote ('+qty+') · Add more <span aria-hidden="true">+</span>'
+          : 'Add to Quote <span aria-hidden="true">→</span>';
+      }
+    });
+    packageGrid?.querySelectorAll('[data-card-package-id]').forEach(card=>{
+      const active=!!chosenPackage && chosenPackage.id===card.dataset.cardPackageId;
+      card.classList.toggle('is-in-quote',active);
+      const badge=card.querySelector('[data-in-quote-badge]');
+      if(badge){badge.hidden=!active;badge.textContent=active?'✓ Selected bundle':'';}
+      const btn=card.querySelector('[data-package-add]');
+      if(btn){
+        btn.innerHTML=active
+          ? 'Bundle in Quote · Re-apply <span aria-hidden="true">✓</span>'
+          : 'Add Package to Quote <span aria-hidden="true">→</span>';
+      }
+    });
+  }
+
   function renderCart() {
     const summary=getCartSummary();
     updateQuoteShortcuts(summary);
+    syncCardBadges();
     cartNode.innerHTML=summary.selected.length?summary.selected.map(({id,product,quantity})=>
       '<div class="quote-line" data-cart-id="'+esc(id)+'"><div class="quote-line__title"><strong>'+
       esc(product.name)+'</strong><span>'+esc(product.priceCents===null?'Custom quote':money(product.priceCents)+' each')+
@@ -279,18 +345,28 @@
   }
   function renderProducts() {
     if(!productGrid)return;
-    productGrid.innerHTML=products.map(p=>
-      '<article class="product-card" data-category="'+esc(productCategory(p))+'"><div class="product-card__image"><img loading="lazy" src="'+
+    productGrid.innerHTML=products.map(p=>{
+      const cat=productCategory(p);
+      const hint=capacityHintFor(p);
+      return '<article class="product-card'+(cat==='canopies'?' product-card--canopy':'')+'" data-category="'+esc(cat)+'" data-card-product-id="'+esc(p.id)+'">'+
+      '<span class="in-quote-badge" data-in-quote-badge hidden></span>'+
+      '<div class="product-card__image"><img loading="lazy" src="'+
       esc(safePhoto(p.imageUrl,assetFor(p)))+'" alt="'+esc(p.name)+'" width="420" height="290"></div>'+
-      '<div class="product-card__details"><h3>'+esc(p.name)+'</h3><p>'+
+      '<div class="product-card__details">'+
+      (hint?'<span class="capacity-pill">'+esc(hint)+'</span>':'')+
+      '<h3>'+esc(p.name)+'</h3><p>'+
       esc(p.description||'Ask us about this rental for your event.')+'</p>'+
       '<span class="availability-note">'+(p.priceCents===null?'Price on request':esc(money(p.priceCents)))+
       ' · Availability confirmed by quote</span>'+
       '<div class="product-quantity"><label for="qty-'+esc(p.id)+'">Quantity</label>'+
       '<select data-quantity-preset="'+esc(p.id)+'" aria-label="Quick quantity for '+esc(p.name)+'">'+qtyOptions(1)+'</select>'+
-      '<input id="qty-'+esc(p.id)+'" type="number" min="1" step="1" inputmode="numeric" value="1" data-product-quantity="'+esc(p.id)+'" aria-label="Type quantity for '+esc(p.name)+'"></div>'+
-      '<button class="add-to-quote" type="button" data-product-add="'+esc(p.id)+'">Add to Quote <span aria-hidden="true">→</span></button></div></article>'
-    ).join('');
+      '<div class="qty-stepper">'+
+      '<button type="button" class="qty-step" data-qty-step="-1" data-qty-target="'+esc(p.id)+'" aria-label="Decrease quantity for '+esc(p.name)+'">−</button>'+
+      '<input id="qty-'+esc(p.id)+'" type="number" min="1" step="1" inputmode="numeric" value="1" data-product-quantity="'+esc(p.id)+'" aria-label="Type quantity for '+esc(p.name)+'">'+
+      '<button type="button" class="qty-step" data-qty-step="1" data-qty-target="'+esc(p.id)+'" aria-label="Increase quantity for '+esc(p.name)+'">+</button>'+
+      '</div></div>'+
+      '<button class="add-to-quote" type="button" data-product-add="'+esc(p.id)+'">Add to Quote <span aria-hidden="true">→</span></button></div></article>';
+    }).join('');
     if(!products.length)productGrid.innerHTML='<p>No rental items are currently published. Contact us about upcoming availability.</p>';
   }
   function renderPackages() {
@@ -298,13 +374,15 @@
     // Retain the launch example packages until the owner publishes the first
     // real configured bundle through admin.
     if(!packages.length)return;
-    packageGrid.innerHTML=packages.map(pkg=>{
+    packageGrid.innerHTML=packages.map((pkg,idx)=>{
       const lines=pkg.items.map(item=>{
         const p=products.find(x=>x.id===item.productId);
         return Number(item.quantity)+' × '+(p?.name||'Equipment');
       });
-      return '<article class="package-card"><div class="package-card__picture"><img loading="lazy" src="'+
-        esc(safePhoto(pkg.imageUrl,'/assets/regal-canopy-20.svg'))+'" alt="'+esc(pkg.name)+'" width="420" height="260"></div>'+
+      return '<article class="package-card" data-card-package-id="'+esc(pkg.id)+'">'+
+        '<span class="in-quote-badge" data-in-quote-badge hidden></span>'+
+        '<div class="package-card__picture"><img loading="lazy" src="'+
+        esc(safePhoto(pkg.imageUrl,packagePhotoFor(pkg,idx)))+'" alt="'+esc(pkg.name)+'" width="420" height="260"></div>'+
         '<div class="package-card__body"><span class="package-card__label">'+
         esc(pkg.priceCents===null?'PERSONALIZED QUOTE':money(pkg.priceCents))+'</span><h3>'+esc(pkg.name)+'</h3>'+
         (pkg.description?'<p class="package-card__description">'+esc(pkg.description)+'</p>':'')+
@@ -347,6 +425,7 @@
               if(details&&description.length<=2500)details.value=description;
               renderCart();
               setStatus('Your 3D layout items were added. Enter your event details to send this quote request.');
+              showToast('3D layout loaded into your quote!');
             }else{
               setStatus('The planned equipment is no longer published. Please choose currently listed rentals.',true);
             }
@@ -376,6 +455,18 @@
     if(preset)preset.value=qtyChoices.includes(Number(field.value))?field.value:'custom';
   });
   productGrid?.addEventListener('click',event=>{
+    const stepBtn=event.target.closest('[data-qty-step]');
+    if(stepBtn){
+      const targetId=stepBtn.dataset.qtyTarget;
+      const input=[...productGrid.querySelectorAll('[data-product-quantity]')].find(x=>x.dataset.productQuantity===targetId);
+      if(!input)return;
+      const delta=Number(stepBtn.dataset.qtyStep||0);
+      const next=Math.min(MAX_REQUEST_QTY,Math.max(1,(Math.floor(Number(input.value))||1)+delta));
+      input.value=String(next);
+      const preset=[...productGrid.querySelectorAll('[data-quantity-preset]')].find(x=>x.dataset.quantityPreset===targetId);
+      if(preset)preset.value=qtyChoices.includes(next)?String(next):'custom';
+      return;
+    }
     const btn=event.target.closest('[data-product-add]');
     if(!btn)return;
     const input=[...productGrid.querySelectorAll('[data-product-quantity]')].find(x=>x.dataset.productQuantity===btn.dataset.productAdd);
@@ -384,15 +475,18 @@
       setStatus('Enter a valid whole-number quantity before adding this item.',true);
       input?.focus();return;
     }
+    const prod=products.find(p=>p.id===btn.dataset.productAdd);
     addItem(btn.dataset.productAdd,quantity);
-    btn.textContent='Added — Add more →';
     setStatus('Added '+quantity+' item(s) to your quote list. Final quantities are confirmed before booking.');
+    showToast('Added '+quantity+' × '+(prod?.name||'item')+' to quote');
   });
   packageGrid?.addEventListener('click',event=>{
     const btn=event.target.closest('[data-package-add]');
     if(!btn)return;
-    choosePackage(packages.find(p=>p.id===btn.dataset.packageAdd));
+    const pkg=packages.find(p=>p.id===btn.dataset.packageAdd);
+    choosePackage(pkg);
     setStatus('Package added. You can adjust equipment quantities before sending.');
+    if(pkg)showToast('Added "'+pkg.name+'" bundle to quote');
   });
   cartNode?.addEventListener('input',event=>{
     const input=event.target.closest('[data-cart-qty]');if(!input)return;
@@ -400,7 +494,7 @@
     if(!p)return;
     const n=Number(input.value);
     if(!validQty(n))return;
-    cart.set(p.id,n);updateQuoteShortcuts();
+    cart.set(p.id,n);updateQuoteShortcuts();syncCardBadges();
   });
   cartNode?.addEventListener('change',event=>{
     const input=event.target.closest('[data-cart-qty]');if(!input)return;
@@ -418,7 +512,7 @@
     if(!loaded)return;
     const pkg=packages.find(p=>p.id===packageSelect.value);
     if(pkg)choosePackage(pkg);
-    else chosenPackage=null;
+    else {chosenPackage=null;syncCardBadges();}
   });
   document.querySelector('#new-inquiry')?.addEventListener('click',()=>{
     form.reset();cart.clear();chosenPackage=null;renderCart();

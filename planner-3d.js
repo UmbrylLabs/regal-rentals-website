@@ -11,45 +11,114 @@ if (canvas) {
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.4;
-    renderer.setClearColor(0xe2eade, 1);
+    renderer.toneMappingExposure = 1.28;
+    renderer.setClearColor(0xe6efe6, 1);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+    const makeSkyTexture = () => {
+      const c = document.createElement('canvas');
+      c.width = 4; c.height = 256;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#c4ddf5');
+      grad.addColorStop(0.46, '#e3eef8');
+      grad.addColorStop(0.78, '#f7f0e2');
+      grad.addColorStop(1, '#dde6d3');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 4, 256);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const makeTurfTexture = () => {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#7ea666';
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = '#88b070';
+      g.fillRect(0, 0, 128, 256);
+      for (let i = 0; i < 2200; i++) {
+        const rx = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+        const ry = Math.sin(i * 269.5 + 183.3) * 43758.5453;
+        const x = Math.floor((rx - Math.floor(rx)) * 256);
+        const y = Math.floor((ry - Math.floor(ry)) * 256);
+        g.fillStyle = i % 2 === 0 ? 'rgba(255,252,235,0.038)' : 'rgba(42,68,32,0.042)';
+        g.fillRect(x, y, 2, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = 4;
+      return tex;
+    };
+
+    const makeContactShadowTexture = () => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(64, 64, 8, 64, 64, 62);
+      grad.addColorStop(0, 'rgba(26, 44, 22, 0.30)');
+      grad.addColorStop(0.58, 'rgba(26, 44, 22, 0.13)');
+      grad.addColorStop(1, 'rgba(26, 44, 22, 0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    };
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xe6ede3);
-    scene.fog = new THREE.Fog(0xe6ede3, 165, 320);
-    const camera = new THREE.PerspectiveCamera(38.58, 1, 0.1, 700);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x6b805e, 2.25));
-    const sunlight = new THREE.DirectionalLight(0xfff4dc, 2.45);
-    sunlight.position.set(-40, 78, 55);
+    scene.background = makeSkyTexture();
+    scene.fog = new THREE.Fog(0xebf0e5, 175, 365);
+    const camera = new THREE.PerspectiveCamera(38.58, 1, 0.1, 750);
+    scene.add(new THREE.HemisphereLight(0xfffdf8, 0x617f52, 2.05));
+    const sunlight = new THREE.DirectionalLight(0xfff4dc, 2.5);
+    sunlight.position.set(-44, 82, 56);
     sunlight.castShadow = true;
     sunlight.shadow.mapSize.set(1024, 1024);
     sunlight.shadow.camera.left = -110;
     sunlight.shadow.camera.right = 110;
     sunlight.shadow.camera.top = 110;
     sunlight.shadow.camera.bottom = -110;
-    sunlight.shadow.camera.far = 270;
+    sunlight.shadow.camera.far = 280;
     sunlight.shadow.bias = -0.0004;
     sunlight.shadow.normalBias = 0.025;
     scene.add(sunlight);
+    const fillLight = new THREE.DirectionalLight(0xe8f1ff, 0.52);
+    fillLight.position.set(42, 38, -48);
+    scene.add(fillLight);
 
     const material = (color, roughness = 0.84, metalness = 0) =>
       new THREE.MeshStandardMaterial({color, roughness, metalness});
-    const white = material(0xfffcf6);
-    const plastic = material(0xf6f4ee);
-    const sideWhite = material(0xecebe4);
-    const metal = material(0xb5b9b6, 0.39, 0.53);
-    const darkMetal = material(0x949b98, 0.46, 0.49);
-    const turf = material(0x91b17d);
-    const outerTurf = material(0x849e72);
-    const bark = material(0x82654c);
-    const leaf = [material(0x668a5f), material(0x789e6b), material(0x537c56)];
-    const roofA = new THREE.MeshStandardMaterial({color: 0xfffdf5, side: THREE.DoubleSide, roughness: 0.94});
-    const roofB = new THREE.MeshStandardMaterial({color: 0xf1f0e9, side: THREE.DoubleSide, roughness: 0.94});
-    const rimGold = new THREE.LineBasicMaterial({color: 0xd9bb79, transparent: true, opacity: 0.87});
+    const white = material(0xfffdf8, 0.58, 0.02);
+    const plastic = material(0xf7f5ef, 0.64, 0.02);
+    const sideWhite = material(0xe9e6dd, 0.72, 0.02);
+    const metal = material(0xbac0bd, 0.36, 0.55);
+    const darkMetal = material(0x7c8382, 0.44, 0.52);
+    const goldTrim = material(0xcba35c, 0.42, 0.38);
+    const stoneCurb = material(0xeee5d3, 0.86, 0.02);
+    const turfTexture = makeTurfTexture();
+    const turf = new THREE.MeshStandardMaterial({map: turfTexture, roughness: 0.93, metalness: 0});
+    const outerTurf = material(0x6f915b, 0.95);
+    const bark = material(0x7a5e46, 0.92);
+    const leaf = [material(0x5b8954, 0.86), material(0x6d9b62, 0.85), material(0x7aa66d, 0.84), material(0x4e7a49, 0.88)];
+    const aoShadowMat = new THREE.MeshBasicMaterial({
+      map: makeContactShadowTexture(),
+      transparent: true,
+      depthWrite: false
+    });
+    const canopyShadeMat = new THREE.MeshBasicMaterial({
+      color: 0x22381e,
+      transparent: true,
+      opacity: 0.085,
+      depthWrite: false
+    });
+    const rimGold = new THREE.LineBasicMaterial({color: 0xcfa75e, transparent: true, opacity: 0.92});
     const boxes = new Map();
     const cylinders = new Map();
+    const unitPlane = new THREE.PlaneGeometry(1, 1);
     const getBox = (w,h,d) => {
       const key = [w,h,d].join(':');
       if (!boxes.has(key)) boxes.set(key, new THREE.BoxGeometry(w,h,d));
@@ -60,6 +129,16 @@ if (canvas) {
       if (!cylinders.has(key)) cylinders.set(key, new THREE.CylinderGeometry(radiusTop,radiusBottom,height,segments));
       return cylinders.get(key);
     };
+    function addContactShadow(parent, w, d, opacityScale = 1) {
+      const disc = new THREE.Mesh(unitPlane, opacityScale === 1 ? aoShadowMat : aoShadowMat.clone());
+      if (opacityScale !== 1) disc.material.opacity = opacityScale;
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.y = 0.022;
+      disc.scale.set(w, d, 1);
+      disc.renderOrder = 1;
+      parent.add(disc);
+      return disc;
+    }
     function box(parent,w,h,d,mat,x=0,y=0,z=0,shadow=false) {
       const mesh = new THREE.Mesh(getBox(w,h,d),mat);
       mesh.position.set(x,y,z);
@@ -84,32 +163,7 @@ if (canvas) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       parent.add(mesh);
-    }
-    function makeCanopy(group,w,d) {
-      const edge=7.25, height=9.75;
-      for (const x of [-w/2+.16,w/2-.16]) for(const z of [-d/2+.16,d/2-.16]){
-        box(group,.18,edge,.18,metal,x,edge/2,z);
-        box(group,.37,.17,.37,darkMetal,x,edge-.08,z);
-        box(group,.36,.045,.36,darkMetal,x,.04,z);
-      }
-      for (const z of [-d/2,d/2])box(group,w,.31,.12,sideWhite,0,edge-.16,z,true);
-      for (const x of [-w/2,w/2])box(group,.12,.31,d,white,x,edge-.16,0,true);
-      if(Math.max(w,d)/Math.min(w,d) > 1.35) {
-        if(d>w){
-          for(const x of [-w/2,w/2]){
-            const p1=[x,edge,-d/2],p2=[x,edge,d/2],p3=[0,height,d/2],p4=[0,height,-d/2];
-            roofTriangle(group,[p1,p2,p3,p1,p3,p4],x<0?roofA:roofB);
-          }
-        }else{
-          for(const z of [-d/2,d/2]){
-            const p1=[-w/2,edge,z],p2=[w/2,edge,z],p3=[w/2,height,0],p4=[-w/2,height,0];
-            roofTriangle(group,[p1,p2,p3,p1,p3,p4],z<0?roofA:roofB);
-          }
-        }
-      }else {
-        const pts=[[-w/2,edge,-d/2],[w/2,edge,-d/2],[w/2,edge,d/2],[-w/2,edge,d/2]];
-        for(let i=0;i<4;i++)roofTriangle(group,[pts[i],pts[(i+1)%4],[0,height,0]],i%2?roofA:roofB);
-      }
+      return mesh;
     }
     // Photo-matched DuraMax-style white folding chair. Rounded plastic
     // backrest and seat, painted metal tubes, crossed legs and end caps.
@@ -129,6 +183,86 @@ if (canvas) {
       tube.scale.y=length;
       group.add(tube);
       return tube;
+    }
+    function makeCanopy(group,w,d) {
+      const edge=7.25, height=9.85;
+      const roofMatA = new THREE.MeshStandardMaterial({color: 0xfffef9, side: THREE.DoubleSide, roughness: 0.88, transparent: true, opacity: 0.93});
+      const roofMatB = new THREE.MeshStandardMaterial({color: 0xf3f0e7, side: THREE.DoubleSide, roughness: 0.90, transparent: true, opacity: 0.93});
+      const valanceMat = new THREE.MeshStandardMaterial({color: 0xfffcf5, side: THREE.DoubleSide, roughness: 0.85, transparent: true, opacity: 0.96});
+      const shade = new THREE.Mesh(unitPlane, canopyShadeMat);
+      shade.rotation.x = -Math.PI / 2;
+      shade.position.y = 0.018;
+      shade.scale.set(w * 0.98, d * 0.98, 1);
+      group.add(shade);
+
+      const xPosts = w >= 18 ? [-w/2+.16, 0, w/2-.16] : [-w/2+.16, w/2-.16];
+      const zPosts = d >= 18 ? [-d/2+.16, 0, d/2-.16] : [-d/2+.16, d/2-.16];
+      for (const x of xPosts) for (const z of zPosts) {
+        if (Math.abs(x) < w/2 - 1 && Math.abs(z) < d/2 - 1) continue;
+        box(group,.16,edge,.16,metal,x,edge/2,z,true);
+        box(group,.34,.16,.34,darkMetal,x,edge-.08,z);
+        box(group,.40,.045,.40,darkMetal,x,.025,z);
+      }
+      // Perimeter scissor-truss header bars
+      const trussTop = edge - 0.14, trussBot = edge - 0.56;
+      for (const z of [-d/2+.14, d/2-.14]) {
+        box(group, w-.28, .055, .055, metal, 0, trussTop, z);
+        box(group, w-.28, .055, .055, metal, 0, trussBot, z);
+        const bays = Math.max(4, Math.round(w / 2.5));
+        const step = (w - .32) / bays;
+        for (let i = 0; i < bays; i++) {
+          const x0 = -w/2 + .16 + i * step, x1 = x0 + step;
+          chairTube(group, [x0, trussBot, z], [x1, trussTop, z], .02, metal);
+          chairTube(group, [x0, trussTop, z], [x1, trussBot, z], .02, metal);
+        }
+      }
+      for (const x of [-w/2+.14, w/2-.14]) {
+        box(group, .055, .055, d-.28, metal, x, trussTop, 0);
+        box(group, .055, .055, d-.28, metal, x, trussBot, 0);
+        const bays = Math.max(4, Math.round(d / 2.5));
+        const step = (d - .32) / bays;
+        for (let i = 0; i < bays; i++) {
+          const z0 = -d/2 + .16 + i * step, z1 = z0 + step;
+          chairTube(group, [x, trussBot, z0], [x, trussTop, z1], .02, metal);
+          chairTube(group, [x, trussTop, z0], [x, trussBot, z1], .02, metal);
+        }
+      }
+      // Crisp valance skirt + subtle champagne hem
+      for (const z of [-d/2,d/2]) {
+        box(group,w,.48,.06,valanceMat,0,edge-.22,z,true);
+        box(group,w+.02,.04,.07,goldTrim,0,edge-.45,z);
+      }
+      for (const x of [-w/2,w/2]) {
+        box(group,.06,.48,d,valanceMat,x,edge-.22,0,true);
+        box(group,.07,.04,d+.02,goldTrim,x,edge-.45,0);
+      }
+      const roofMeshes = [];
+      if(Math.max(w,d)/Math.min(w,d) > 1.35) {
+        if(d>w){
+          const ridgeHalf = (d - w) * 0.36;
+          const pN = [0, height, -ridgeHalf], pS = [0, height, ridgeHalf];
+          const cNW = [-w/2, edge, -d/2], cNE = [w/2, edge, -d/2];
+          const cSE = [w/2, edge, d/2], cSW = [-w/2, edge, d/2];
+          roofMeshes.push(roofTriangle(group, [cNW, cSW, pS, cNW, pS, pN], roofMatA));
+          roofMeshes.push(roofTriangle(group, [cSE, cNE, pN, cSE, pN, pS], roofMatB));
+          roofMeshes.push(roofTriangle(group, [cNE, cNW, pN], roofMatB));
+          roofMeshes.push(roofTriangle(group, [cSW, cSE, pS], roofMatA));
+        }else{
+          const ridgeHalf = (w - d) * 0.36;
+          const pW = [-ridgeHalf, height, 0], pE = [ridgeHalf, height, 0];
+          const cNW = [-w/2, edge, -d/2], cNE = [w/2, edge, -d/2];
+          const cSE = [w/2, edge, d/2], cSW = [-w/2, edge, d/2];
+          roofMeshes.push(roofTriangle(group, [cNW, cNE, pE, cNW, pE, pW], roofMatA));
+          roofMeshes.push(roofTriangle(group, [cSE, cSW, pW, cSE, pW, pE], roofMatB));
+          roofMeshes.push(roofTriangle(group, [cSW, cNW, pW], roofMatB));
+          roofMeshes.push(roofTriangle(group, [cNE, cSE, pE], roofMatA));
+        }
+      }else {
+        const pts=[[-w/2,edge,-d/2],[w/2,edge,-d/2],[w/2,edge,d/2],[-w/2,edge,d/2]];
+        for(let i=0;i<4;i++)roofMeshes.push(roofTriangle(group,[pts[i],pts[(i+1)%4],[0,height,0]],i%2?roofMatA:roofMatB));
+      }
+      roofMeshes.forEach(m => { m.renderOrder = 4; });
+      return {roofMatA, roofMatB, valanceMat};
     }
     function chairMoldGeometry(w,d) {
       const id=w.toFixed(3)+':'+d.toFixed(3);
@@ -172,6 +306,7 @@ if (canvas) {
       return {seatGeometry,backGeometry};
     }
     function makeChair(group,w,d) {
+      addContactShadow(group, w * 1.15, d * 1.15);
       const {seatGeometry,backGeometry}=chairMoldGeometry(w,d);
       const halfFrame=w*.355,halfRear=w*.345;
       const zFront=d*.405,zBack=-d*.405;
@@ -210,44 +345,76 @@ if (canvas) {
       chairTube(group,[-halfFrame,1.42,-d*.23],[halfFrame,1.42,-d*.23],.025);
     }
     function makeRound(group,w) {
-      cylinder(group,.115,.115,2.4,metal,0,1.2,0,12);
-      cylinder(group,.75,.75,.10,darkMetal,0,.09,0,24);
-      cylinder(group,w/2,w/2,.18,white,0,2.5,0,40,true);
-      cylinder(group,w/2,w/2,.055,sideWhite,0,2.41,0,40);
+      addContactShadow(group, w * 1.06, w * 1.06);
+      const legX = w * 0.27, legZ = w * 0.16;
+      for (const sx of [-1, 1]) {
+        const x = sx * legX;
+        for (const sz of [-1, 1]) {
+          const z = sz * legZ;
+          chairTube(group, [x, .04, z * 1.12], [x * 0.92, 2.38, z], .052, darkMetal);
+          cylinder(group, .068, .072, .06, chairFeet, x, .03, z * 1.12, 10);
+        }
+        chairTube(group, [x, .38, -legZ * 1.08], [x, .38, legZ * 1.08], .038, darkMetal);
+        chairTube(group, [x * 0.92, 1.35, 0], [0, 2.36, 0], .034, metal);
+      }
+      box(group, legX * 1.9, .07, .14, darkMetal, 0, 2.37, 0);
+      cylinder(group, w * 0.36, w * 0.36, .08, darkMetal, 0, 2.38, 0, 28);
+      cylinder(group, w/2, w/2, .14, white, 0, 2.49, 0, 44, true);
+      cylinder(group, w/2 + .012, w/2 + .012, .055, sideWhite, 0, 2.42, 0, 44);
     }
     function makeRectangle(group,w,d) {
-      for(const x of [-w/2+.45,w/2-.45])
-        for(const z of [-d/2+.33,d/2-.33])
-          box(group,.12,2.37,.12,metal,x,1.185,z);
-      box(group,w,.20,d,white,0,2.45,0,true);
-      box(group,w,.10,d,sideWhite,0,2.35,0);
+      addContactShadow(group, w * 1.06, d * 1.12);
+      const lx = Math.max(.6, w/2 - .58), lz = Math.max(.3, d/2 - .30);
+      for (const sx of [-1, 1]) {
+        const x = sx * lx;
+        for (const sz of [-1, 1]) {
+          const z = sz * lz;
+          chairTube(group, [x, .04, z], [x, 2.36, z], .05, darkMetal);
+          cylinder(group, .065, .07, .06, chairFeet, x, .03, z, 10);
+        }
+        chairTube(group, [x, .38, -lz], [x, .38, lz], .036, darkMetal);
+        chairTube(group, [x, 1.25, 0], [x - sx * 0.85, 2.35, 0], .032, metal);
+      }
+      for (const z of [-lz, lz]) box(group, w - .34, .07, .06, darkMetal, 0, 2.36, z);
+      box(group, w, .14, d, white, 0, 2.47, 0, true);
+      box(group, w + .016, .065, d + .016, sideWhite, 0, 2.40, 0);
     }
 
     const groundGroup=new THREE.Group();
     scene.add(groundGroup);
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(450,450), outerTurf);
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(520,520), outerTurf);
     outer.rotation.x=-Math.PI/2;
     outer.position.y=-.16;
     outer.receiveShadow=true;
     scene.add(outer);
     const plot=new THREE.Mesh(new THREE.PlaneGeometry(60,50),turf);
     plot.rotation.x=-Math.PI/2;plot.receiveShadow=true;groundGroup.add(plot);
-    let plotGrid=null, border=null;
+    let plotGrid=null, border=null, curbGroup=null;
     let currentSize='';
     const grove=new THREE.Group();scene.add(grove);
-    const trunkGeometry=getCylinder(.64,.82,5.6,8);
-    const coneGeometry=[
-      getCylinder(0,4.4,6.5,8),
-      getCylinder(0,3.7,5.8,8),
-      getCylinder(0,3.0,5.3,8)
+    const trunkGeometry=getCylinder(.38,.62,6.4,10);
+    const branchGeometry=getCylinder(.16,.26,3.2,8);
+    const canopyClusters=[
+      {geo: new THREE.IcosahedronGeometry(3.4, 2), pos: [0, 8.2, 0]},
+      {geo: new THREE.IcosahedronGeometry(2.6, 2), pos: [-2.1, 7.1, 1.3]},
+      {geo: new THREE.IcosahedronGeometry(2.7, 2), pos: [2.2, 7.3, -1.1]},
+      {geo: new THREE.IcosahedronGeometry(2.4, 2), pos: [0.8, 6.8, 2.1]},
+      {geo: new THREE.IcosahedronGeometry(2.3, 2), pos: [-1.4, 7.6, -1.9]}
     ];
     for (let i=0;i<4;i++){
       const tree=new THREE.Group();
-      const stem=new THREE.Mesh(trunkGeometry,bark);stem.position.y=2.8;tree.add(stem);
-      for(let j=0;j<3;j++){
-        const cone=new THREE.Mesh(coneGeometry[j],leaf[(i+j)%3]);
-        cone.position.y=5.2+j*2.1;cone.castShadow=false;tree.add(cone);
-      }
+      const stem=new THREE.Mesh(trunkGeometry,bark);stem.position.y=3.2;stem.castShadow=true;tree.add(stem);
+      const b1=new THREE.Mesh(branchGeometry,bark);b1.position.set(-.9,5.3,.5);b1.rotation.z=.48;b1.rotation.x=-.22;tree.add(b1);
+      const b2=new THREE.Mesh(branchGeometry,bark);b2.position.set(1.0,5.5,-.4);b2.rotation.z=-.44;b2.rotation.x=.2;tree.add(b2);
+      canopyClusters.forEach((c,j)=>{
+        const crown=new THREE.Mesh(c.geo,leaf[(i+j)%leaf.length]);
+        crown.position.set(c.pos[0],c.pos[1],c.pos[2]);
+        crown.scale.y=0.82;
+        crown.castShadow=true;
+        crown.receiveShadow=true;
+        tree.add(crown);
+      });
+      tree.rotation.y = i * 1.35;
       grove.add(tree);
     }
     function rebuildLawn(width,length){
@@ -256,18 +423,32 @@ if (canvas) {
       currentSize=key;
       plot.geometry.dispose();
       plot.geometry=new THREE.PlaneGeometry(width,length);
+      turfTexture.repeat.set(Math.max(1, width / 10), Math.max(1, length / 10));
       if(plotGrid){groundGroup.remove(plotGrid);plotGrid.geometry.dispose();}
       if(border){groundGroup.remove(border);border.geometry.dispose();}
+      if(curbGroup){groundGroup.remove(curbGroup);}
       const lines=[];
-      for(let x=-width/2;x<=width/2+.001;x+=5) lines.push(x,.035,-length/2,x,.035,length/2);
-      for(let z=-length/2;z<=length/2+.001;z+=5) lines.push(-width/2,.035,z,width/2,.035,z);
+      for(let x=-width/2;x<=width/2+.001;x+=5) lines.push(x,.032,-length/2,x,.032,length/2);
+      for(let z=-length/2;z<=length/2+.001;z+=5) lines.push(-width/2,.032,z,width/2,.032,z);
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
-      plotGrid=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xdaebca,transparent:true,opacity:.43}));
+      plotGrid=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:0xf4f8e8,transparent:true,opacity:.34}));
       groundGroup.add(plotGrid);
+
+      curbGroup = new THREE.Group();
+      const curbW = 0.24, curbH = 0.08;
+      box(curbGroup, width + curbW*2, curbH, curbW, stoneCurb, 0, curbH/2, -length/2 - curbW/2);
+      box(curbGroup, width + curbW*2, curbH, curbW, stoneCurb, 0, curbH/2, length/2 + curbW/2);
+      box(curbGroup, curbW, curbH, length, stoneCurb, -width/2 - curbW/2, curbH/2, 0);
+      box(curbGroup, curbW, curbH, length, stoneCurb, width/2 + curbW/2, curbH/2, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        box(curbGroup, .36, .16, .36, goldTrim, sx*(width/2 + curbW/2), .08, sz*(length/2 + curbW/2));
+      }
+      groundGroup.add(curbGroup);
+
       const corners=[
-        -width/2,.045,-length/2, width/2,.045,-length/2, width/2,.045,length/2,
-        -width/2,.045,length/2,-width/2,.045,-length/2
+        -width/2,.09,-length/2, width/2,.09,-length/2, width/2,.09,length/2,
+        -width/2,.09,length/2,-width/2,.09,-length/2
       ];
       const edgeGeometry=new THREE.BufferGeometry();
       edgeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(corners,3));
@@ -285,13 +466,14 @@ if (canvas) {
     function makeModel(o){
       const group=new THREE.Group();
       const w=Math.max(.5,Number(o.w)||2),d=Math.max(.5,Number(o.d)||2);
-      if(o.kind==='canopy')makeCanopy(group,w,d);
+      let canopyMats = null;
+      if(o.kind==='canopy')canopyMats=makeCanopy(group,w,d);
       else if(o.kind==='chair')makeChair(group,w,d);
       else if(o.kind==='round')makeRound(group,w);
       else makeRectangle(group,w,d);
       const overlay=new THREE.Mesh(
-        new THREE.PlaneGeometry(w+.26,d+.26),
-        new THREE.MeshBasicMaterial({color:0xd7a458,transparent:true,opacity:.19,depthWrite:false,side:THREE.DoubleSide})
+        new THREE.PlaneGeometry(w+.28,d+.28),
+        new THREE.MeshBasicMaterial({color:0xd7a458,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide})
       );
       overlay.rotation.x=-Math.PI/2;
       overlay.position.y=.075;
@@ -300,11 +482,11 @@ if (canvas) {
       group.add(overlay);
       const rim=new THREE.LineSegments(
         new THREE.EdgesGeometry(getBox(w,.012,d)),
-        new THREE.LineBasicMaterial({color:0xc49342,transparent:true,opacity:.94,depthTest:false})
+        new THREE.LineBasicMaterial({color:0xc49342,transparent:true,opacity:.96,depthTest:false})
       );
       rim.position.y=.088;rim.visible=false;rim.renderOrder=3;group.add(rim);
       scene.add(group);
-      return {group,overlay,rim,kind:o.kind,w,d};
+      return {group,overlay,rim,canopyMats,kind:o.kind,w,d};
     }
     let lastW=0,lastH=0;
     function paint(data){
@@ -318,15 +500,22 @@ if (canvas) {
         camera.aspect=w/h;camera.updateProjectionMatrix();
       }
       rebuildLawn(data.width,data.length);
+      const selectedNonCanopies = data.items.filter(it => it.selected && it.kind !== 'canopy');
       const seen=new Set();
       for(const o of data.items){
         seen.add(o.key);
         let entry=models.get(o.key);
         if(!entry||entry.kind!==o.kind||entry.w!==o.w||entry.d!==o.d){
-          if(entry){scene.remove(entry.group);entry.group.traverse(node=>{
-            if(node===entry.overlay)node.geometry.dispose();
-            if(node===entry.rim)node.geometry.dispose();
-          });}
+          if(entry){
+            scene.remove(entry.group);
+            entry.overlay.geometry.dispose();
+            entry.rim.geometry.dispose();
+            if(entry.canopyMats){
+              entry.canopyMats.roofMatA.dispose();
+              entry.canopyMats.roofMatB.dispose();
+              entry.canopyMats.valanceMat.dispose();
+            }
+          }
           entry=makeModel(o);models.set(o.key,entry);
         }
         entry.group.position.set(o.x,0,o.z);
@@ -334,9 +523,35 @@ if (canvas) {
         entry.overlay.visible=!!o.selected;
         entry.rim.visible=!!(o.selected||o.bad);
         entry.rim.material.color.setHex(o.bad?0xc54e46:0xc49342);
+        if (entry.canopyMats) {
+          const hasSelectedUnderneath = selectedNonCanopies.some(sub =>
+            Math.abs(sub.x - o.x) <= o.w / 2 + 2 && Math.abs(sub.z - o.z) <= o.d / 2 + 2
+          );
+          const xray = Boolean(data.xrayRoofs || data.viewMode === 'top' || hasSelectedUnderneath);
+          const roofAlpha = xray ? 0.24 : 0.93;
+          const valAlpha = xray ? 0.34 : 0.96;
+          if (entry.canopyMats.roofMatA.opacity !== roofAlpha) {
+            entry.canopyMats.roofMatA.opacity = roofAlpha;
+            entry.canopyMats.roofMatB.opacity = roofAlpha;
+            entry.canopyMats.roofMatA.depthWrite = !xray;
+            entry.canopyMats.roofMatB.depthWrite = !xray;
+            entry.canopyMats.valanceMat.opacity = valAlpha;
+            entry.canopyMats.valanceMat.depthWrite = !xray;
+          }
+        }
       }
       for(const [key,entry] of models){
-        if(!seen.has(key)){scene.remove(entry.group);entry.overlay.geometry.dispose();entry.rim.geometry.dispose();models.delete(key);}
+        if(!seen.has(key)){
+          scene.remove(entry.group);
+          entry.overlay.geometry.dispose();
+          entry.rim.geometry.dispose();
+          if(entry.canopyMats){
+            entry.canopyMats.roofMatA.dispose();
+            entry.canopyMats.roofMatB.dispose();
+            entry.canopyMats.valanceMat.dispose();
+          }
+          models.delete(key);
+        }
       }
       const v=data.view,cos=Math.cos(v.elev);
       camera.position.set(
