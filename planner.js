@@ -12,6 +12,8 @@
   let width = 60, length = 50, products = [], catalogReady = false;
   let items = [], selected = null, selectedKeys = new Set(), multiMode = false;
   let pattern = 'line', activeFilter = 'all', serial = 0, dragging = null;
+  let xrayRoofs = false, dragSnapshot = null;
+  const undoStack = [];
   let view = {yaw:0.64,elev:0.82,dist:94,cx:0,cz:0};
   // Ease camera motion, not object dragging. Dragged equipment remains precise.
   const targetView = {...view};
@@ -22,6 +24,38 @@
   window.addEventListener('regal3dchange',()=>{dirty=true;});
   let cw = 900, ch = 550, ratio = 1, dirty = true, toastTimer;
   const uid = () => 'p' + (++serial) + '-' + Date.now().toString(36);
+
+  function snapshotState() {
+    return {w:width,l:length,items:items.map(o=>({...o}))};
+  }
+  function syncUndoButtons() {
+    const empty = undoStack.length === 0;
+    if ($('undo-action')) $('undo-action').disabled = empty;
+    if ($('mobile-tools-undo')) $('mobile-tools-undo').disabled = empty;
+  }
+  function pushUndo(snapObj = snapshotState()) {
+    undoStack.push(snapObj);
+    if (undoStack.length > 30) undoStack.shift();
+    syncUndoButtons();
+  }
+  function undo() {
+    const prev = undoStack.pop();
+    if (!prev) { notify('Nothing to undo.'); return; }
+    width = prev.w; length = prev.l;
+    items = prev.items.map(o => ({...o}));
+    selected = null; selectedKeys.clear();
+    $('lawn-width').value = width; $('lawn-length').value = length;
+    syncUndoButtons();
+    renderAll(); saveLocal();
+    notify('Undid last change.');
+  }
+  function findProduct(kind, preferLarge = false) {
+    if (kind === 'canopy') {
+      return products.find(p => p.kind === 'canopy' && (preferLarge ? Math.max(p.w,p.d) >= 18 : Math.max(p.w,p.d) < 18))
+        || products.find(p => p.kind === 'canopy') || null;
+    }
+    return products.find(p => p.kind === kind) || null;
+  }
 
   function classify(p) {
     const name = String(p.name || ''), style = String(p.style || ''), category = String(p.category || '');
@@ -102,12 +136,18 @@
       if (Number.isInteger(p.priceCents) && p.priceCents >= 0) cents += p.priceCents * n;
       else custom += n;
     });
+    const subText = money(cents) + (custom ? ' + custom' : '');
     $('object-count').textContent = items.length + (items.length === 1 ? ' piece' : ' pieces');
     $('total-pieces').textContent = String(items.length);
     $('total-seats').textContent = String(seats);
-    $('subtotal').textContent = money(cents) + (custom ? ' + custom' : '');
+    $('subtotal').textContent = subText;
     $('custom-pricing').hidden = !custom;
-    $('request-quote').disabled = $('request-quote-top').disabled = !catalogReady || items.length === 0;
+    const quoteDisabled = !catalogReady || items.length === 0;
+    $('request-quote').disabled = $('request-quote-top').disabled = quoteDisabled;
+    if ($('mobile-dock-quote')) $('mobile-dock-quote').disabled = quoteDisabled;
+    if ($('mobile-dock-summary')) {
+      $('mobile-dock-summary').textContent = '· ' + seats + (seats === 1 ? ' seat' : ' seats') + (cents > 0 ? ' · ' + money(cents) : '');
+    }
     return counts;
   }
   function corners(o,p) {
@@ -118,6 +158,21 @@
   function collide(a,b) {
     const pa=placedInfo(a),pb=placedInfo(b);
     if ((pa.kind === 'canopy') !== (pb.kind === 'canopy')) return false; // Equipment may sit beneath shade.
+    if (pa.kind === 'round' && pb.kind === 'round') {
+      return Math.hypot(a.x - b.x, a.z - b.z) < (pa.w / 2 + pb.w / 2 - 0.12);
+    }
+    if (pa.kind === 'round' || pb.kind === 'round') {
+      const circ = pa.kind === 'round' ? a : b;
+      const pc = pa.kind === 'round' ? pa : pb;
+      const rect = pa.kind === 'round' ? b : a;
+      const pr = pa.kind === 'round' ? pb : pa;
+      const rad = (rect.r * Math.PI) / 180, co = Math.cos(rad), si = Math.sin(rad);
+      const dx = circ.x - rect.x, dz = circ.z - rect.z;
+      const lx = dx * co + dz * si, lz = -dx * si + dz * co;
+      const hx = pr.w / 2, hz = pr.d / 2;
+      const nearX = clamp(lx, -hx, hx), nearZ = clamp(lz, -hz, hz);
+      return Math.hypot(lx - nearX, lz - nearZ) < (pc.w / 2 - 0.12);
+    }
     const ca=corners(a,pa), cb=corners(b,pb);
     const axes=[];
     for (const poly of [ca,cb]) for (let i=0;i<2;i++) {
@@ -152,7 +207,7 @@
   const selection = () => items.filter(o => selectedKeys.has(o.key));
   function renderSelection() {
     const el=$('selection-panel'), chosen=selection(), o=items.find(x=>x.key===selected);
-    if(!o){el.innerHTML='<div class="selection-empty"><span class="selection-icon">✦</span><strong>Nothing selected</strong><p>Add equipment, then tap items or use Multi-select. For a quick seating layout, select all chairs.</p></div>';return;}
+    if(!o){el.innerHTML='<div class="selection-empty"><span class="selection-icon">✦</span><strong>Nothing selected</strong><p>Pick a 1-click starter layout on the left, or tap any table or tent for smart auto-seating.</p></div>';return;}
     if(chosen.length>1){
       const chairs=chosen.filter(x=>placedInfo(x).kind==='chair').length;
       el.innerHTML='<div class="selected-name">'+chosen.length+' pieces selected</div><div class="selected-info">'+chairs+
@@ -162,8 +217,17 @@
       return;
     }
     const p=placedInfo(o);
+    let smartHtml = '';
+    if (p.kind === 'round' && findProduct('chair')) {
+      smartHtml = '<div class="smart-actions"><button type="button" class="smart-action-btn" data-smart="seat-round-8">✦ Seat 8 chairs around table</button><button type="button" class="smart-action-btn smart-action-btn--alt" data-smart="seat-round-10">+10</button></div>';
+    } else if (p.kind === 'rectangle' && findProduct('chair')) {
+      smartHtml = '<div class="smart-actions"><button type="button" class="smart-action-btn" data-smart="seat-rect-6">✦ Seat 6 chairs at table</button><button type="button" class="smart-action-btn smart-action-btn--alt" data-smart="seat-rect-3">3 (1 side)</button></div>';
+    } else if (p.kind === 'canopy' && (findProduct('round') || findProduct('chair'))) {
+      smartHtml = '<div class="smart-actions"><button type="button" class="smart-action-btn" data-smart="fill-canopy">✦ Place tables &amp; chairs under tent</button></div>';
+    }
     el.innerHTML='<div class="selected-name">' + esc(p.name) + '</div><div class="selected-info">' +
       esc(p.label) + ' · Rotation ' + o.r + '°</div>' +
+      smartHtml +
       '<div class="selected-controls"><button type="button" data-rotate="-15" aria-label="Rotate left 15 degrees">↶ −15°</button><button type="button" data-rotate="15" aria-label="Rotate right 15 degrees">↷ +15°</button></div>' +
       '<div class="position-fields"><label>Left / right (ft)<input type="number" id="selected-x" min="-200" max="200" step="0.5" value="' + o.x + '"></label>' +
       '<label>Front / back (ft)<input type="number" id="selected-z" min="-200" max="200" step="0.5" value="' + o.z + '"></label></div>' +
@@ -207,6 +271,7 @@
     for(const k of selectedKeys)if(!keys.has(k))selectedKeys.delete(k);
     if(!selectedKeys.has(selected))selected=selection()[0]?.key||null;
     const counts=updateCounts();refreshWarnings(counts);
+    syncUndoButtons();
     renderSelection();renderList();renderArrangement();dirty=true;
   }
   function choose(key,additive=false){
@@ -227,6 +292,7 @@
   // refers to center-to-center distance, never edge-to-edge distance.
   function arrangeSelected() {
     const chosen=selection();if(chosen.length<2)return;
+    pushUndo();
     const n=chosen.length;
     const desired=clamp(Number($('arrange-spacing').value)||3,2,50);
     const largest=Math.max(...chosen.map(o=>Math.max(placedInfo(o).w,placedInfo(o).d)));
@@ -296,6 +362,7 @@
     const p=products.find(x=>x.id===id);if(!p)return;
     qty=clamp(Math.round(qty),1,40);
     if(items.length+qty>200){notify('A design can contain at most 200 pieces.');return;}
+    pushUndo();
     const added=[];
     for(let i=0;i<qty;i++){
       const [x,z]=findSpot(p),o={key:uid(),pid:id,x,z,r:0};
@@ -307,11 +374,13 @@
   }
   function removeSelected(){
     if(!selectedKeys.size)return;
+    pushUndo();
     items=items.filter(x=>!selectedKeys.has(x.key));selected=null;selectedKeys.clear();renderAll();saveLocal();
   }
   function duplicate(){
     const chosen=selection();if(!chosen.length)return;
     if(items.length+chosen.length>200){notify('Not enough room under the 200-piece limit.');return;}
+    pushUndo();
     const copies=chosen.map(o=>({...o,key:uid(),x:round(o.x+3),z:round(o.z+3)}));
     items.push(...copies);
     selectedKeys=new Set(copies.map(o=>o.key));selected=copies.at(-1).key;
@@ -319,6 +388,7 @@
   }
   function rotate(n){
     const chosen=selection();if(!chosen.length)return;
+    pushUndo();
     const cx=chosen.reduce((sum,o)=>sum+o.x,0)/chosen.length,cz=chosen.reduce((sum,o)=>sum+o.z,0)/chosen.length;
     const r=n*Math.PI/180,co=Math.cos(r),si=Math.sin(r);
     for(const o of chosen){
@@ -327,6 +397,169 @@
       o.r=(o.r+n+360)%360;
     }
     renderAll();saveLocal();
+  }
+
+  function addRingOfChairs(chairProd, cx, cz, count = 8, radius = 3.85) {
+    const created = [];
+    for (let i = 0; i < count; i++) {
+      if (items.length >= 200) break;
+      const theta = (i * Math.PI * 2) / count;
+      const candidate = {
+        key: uid(),
+        pid: chairProd.id,
+        x: round(cx + radius * Math.sin(theta)),
+        z: round(cz - radius * Math.cos(theta)),
+        r: ((Math.round((theta * 180) / Math.PI) % 360) + 360) % 360
+      };
+      if (!overlaps(candidate)) {
+        items.push(candidate);
+        created.push(candidate);
+      }
+    }
+    return created;
+  }
+
+  function handleSmartAction(action) {
+    const o = items.find(x => x.key === selected);
+    if (!o) return;
+    const p = placedInfo(o);
+    const chairProd = findProduct('chair');
+    if ((action === 'seat-round-8' || action === 'seat-round-10') && p.kind === 'round' && chairProd) {
+      const count = action === 'seat-round-10' ? 10 : 8;
+      const radius = action === 'seat-round-10' ? (p.w / 2 + 1.65) : (p.w / 2 + 1.35);
+      if (items.length + count > 200) { notify('Not enough room under the 200-piece limit.'); return; }
+      pushUndo();
+      const added = addRingOfChairs(chairProd, o.x, o.z, count, radius);
+      if (!added.length) { undoStack.pop(); syncUndoButtons(); notify('Chairs are already seated around this table.'); return; }
+      selectedKeys = new Set([o.key, ...added.map(c => c.key)]);
+      selected = o.key;
+      renderAll(); saveLocal();
+      notify('Seated ' + added.length + ' chairs around table — drag together as a group!');
+      closeMobileTools();
+      return;
+    }
+    if ((action === 'seat-rect-6' || action === 'seat-rect-3') && p.kind === 'rectangle' && chairProd) {
+      const bothSides = action === 'seat-rect-6';
+      const needed = bothSides ? 6 : 3;
+      if (items.length + needed > 200) { notify('Not enough room under the 200-piece limit.'); return; }
+      pushUndo();
+      const rad = (o.r * Math.PI) / 180, co = Math.cos(rad), si = Math.sin(rad);
+      const offsetsX = [-1.9, 0, 1.9];
+      const sides = bothSides ? [-1, 1] : [-1];
+      const zDist = p.d / 2 + 1.15;
+      const added = [];
+      for (const side of sides) {
+        for (const lx of offsetsX) {
+          const lz = side * zDist;
+          const candidate = {
+            key: uid(),
+            pid: chairProd.id,
+            x: round(o.x + lx * co - lz * si),
+            z: round(o.z + lx * si + lz * co),
+            r: ((Math.round(o.r + (side < 0 ? 0 : 180)) % 360) + 360) % 360
+          };
+          if (!overlaps(candidate)) { items.push(candidate); added.push(candidate); }
+        }
+      }
+      if (!added.length) { undoStack.pop(); syncUndoButtons(); notify('Chairs are already placed at this table.'); return; }
+      selectedKeys = new Set([o.key, ...added.map(c => c.key)]);
+      selected = o.key;
+      renderAll(); saveLocal();
+      notify('Placed ' + added.length + ' chairs at ' + p.name + '.');
+      closeMobileTools();
+      return;
+    }
+    if (action === 'fill-canopy' && p.kind === 'canopy') {
+      const roundProd = findProduct('round');
+      if (!roundProd && !chairProd) return;
+      pushUndo();
+      const rad = (o.r * Math.PI) / 180, co = Math.cos(rad), si = Math.sin(rad);
+      const longSpan = Math.max(p.w, p.d);
+      const alongX = p.w >= p.d;
+      const spots = longSpan >= 18 ? [-5.2, 5.2] : [0];
+      const added = [];
+      for (const offset of spots) {
+        const lx = alongX ? offset : 0, lz = alongX ? 0 : offset;
+        const tx = round(o.x + lx * co - lz * si), tz = round(o.z + lx * si + lz * co);
+        if (roundProd && items.length < 200) {
+          const tbl = {key: uid(), pid: roundProd.id, x: tx, z: tz, r: 0};
+          if (!overlaps(tbl)) {
+            items.push(tbl); added.push(tbl);
+            if (chairProd) added.push(...addRingOfChairs(chairProd, tx, tz, 8, 3.85));
+          }
+        }
+      }
+      if (!added.length) { undoStack.pop(); syncUndoButtons(); notify('Space beneath this canopy is already occupied.'); return; }
+      selectedKeys = new Set(added.map(x => x.key));
+      selected = added[0].key;
+      renderAll(); saveLocal();
+      notify('Placed dining setup beneath ' + p.name + ' (roof auto-translucent while selected).');
+      closeMobileTools();
+    }
+  }
+
+  let pendingTemplate = null;
+  function applyTemplate(name, shouldNotify = true) {
+    const chairProd = findProduct('chair');
+    const roundProd = findProduct('round');
+    const rectProd = findProduct('rectangle');
+    const canopy20 = findProduct('canopy', true);
+    if (!chairProd && !roundProd && !rectProd) {
+      pendingTemplate = name;
+      if (shouldNotify) notify('Loading rental catalog for starter layout…');
+      return false;
+    }
+    pendingTemplate = null;
+    if (items.length) pushUndo();
+    items = []; selected = null; selectedKeys.clear();
+
+    if (name === 'backyard-16') {
+      width = Math.max(width, 45); length = Math.max(length, 35);
+      for (const tx of [-6.5, 6.5]) {
+        if (roundProd) items.push({key: uid(), pid: roundProd.id, x: tx, z: 0, r: 0});
+        if (chairProd) addRingOfChairs(chairProd, tx, 0, 8, 3.85);
+      }
+      if (rectProd) items.push({key: uid(), pid: rectProd.id, x: 0, z: -9.5, r: 0});
+    } else if (name === 'party-32') {
+      width = Math.max(width, 60); length = Math.max(length, 50);
+      if (canopy20) {
+        const rot = canopy20.d > canopy20.w ? 90 : 0;
+        items.push({key: uid(), pid: canopy20.id, x: 0, z: -5.5, r: rot});
+      }
+      const tableCoords = [[-5.4, -5.5], [5.4, -5.5], [-6.2, 7.2], [6.2, 7.2]];
+      for (const [tx, tz] of tableCoords) {
+        if (roundProd) items.push({key: uid(), pid: roundProd.id, x: tx, z: tz, r: 0});
+        if (chairProd) addRingOfChairs(chairProd, tx, tz, 8, 3.85);
+      }
+      if (rectProd) items.push({key: uid(), pid: rectProd.id, x: 0, z: -14.5, r: 0});
+    } else if (name === 'ceremony-24') {
+      width = Math.max(width, 50); length = Math.max(length, 45);
+      if (rectProd) items.push({key: uid(), pid: rectProd.id, x: 0, z: -10.5, r: 0});
+      if (chairProd) {
+        for (const z of [-2.5, 0.7, 3.9, 7.1]) {
+          for (const x of [-8.2, -5.7, -3.2, 3.2, 5.7, 8.2]) {
+            items.push({key: uid(), pid: chairProd.id, x: round(x), z: round(z), r: 180});
+          }
+        }
+      }
+    } else {
+      return false;
+    }
+
+    $('lawn-width').value = width;
+    $('lawn-length').value = length;
+    targetView.cx = 0; targetView.cz = 0;
+    targetView.dist = cameraFit();
+    renderAll(); saveLocal();
+    if (shouldNotify) {
+      const titles = {
+        'backyard-16': '16-Guest Dinner layout ready (Undo anytime)',
+        'party-32': '32-Guest Tent Party layout ready — tap ⛺ X-Ray to see through tent!',
+        'ceremony-24': '24-Seat Ceremony layout ready (Undo anytime)'
+      };
+      notify(titles[name] || 'Starter layout loaded.');
+    }
+    return true;
   }
 
   // Project real 3D coordinates (x, height, depth in feet) through a perspective camera.
@@ -387,20 +620,20 @@
   function generateModel(o) {
     const p=placedInfo(o), w=p.w,d=p.d;
     if(p.kind==='canopy'){
-      const roof=7.2,peak=10.2;
+      const roof=7.2,peak=10.2,ra=(xrayRoofs||activeView==='top')?.30:.93;
       for(const x of [-w/2+.18,w/2-.18])for(const z of [-d/2+.18,d/2-.18]){
         box(o,x,roof/2,z,.20,roof,.20,['#f6f4ed','#a5aaa8','#777f7e']);
         box(o,x,roof-.15,z,.38,.14,.38,['#ddd6ca','#bcb7ad','#d0c8bb']);
       }
-      face(o,[[-w/2,roof,-d/2],[w/2,roof,-d/2],[0,peak,0]],'#f6f3e9','#dedbd3',.94);
-      face(o,[[w/2,roof,-d/2],[w/2,roof,d/2],[0,peak,0]],'#dedfdc','#c8cac6',.94);
-      face(o,[[w/2,roof,d/2],[-w/2,roof,d/2],[0,peak,0]],'#ffffff','#d4d8d3',.92);
-      face(o,[[-w/2,roof,d/2],[-w/2,roof,-d/2],[0,peak,0]],'#e8e7e0','#c8c9c3',.93);
+      face(o,[[-w/2,roof,-d/2],[w/2,roof,-d/2],[0,peak,0]],'#f6f3e9','#dedbd3',ra);
+      face(o,[[w/2,roof,-d/2],[w/2,roof,d/2],[0,peak,0]],'#dedfdc','#c8cac6',ra);
+      face(o,[[w/2,roof,d/2],[-w/2,roof,d/2],[0,peak,0]],'#ffffff','#d4d8d3',ra);
+      face(o,[[-w/2,roof,d/2],[-w/2,roof,-d/2],[0,peak,0]],'#e8e7e0','#c8c9c3',ra);
       for(const x of [-w/2,w/2]){
-        face(o,[[x,roof,-d/2],[x,roof,d/2],[x,roof-.6,d/2],[x,roof-.6,-d/2]],'#fffef8','#d5d1c8',.93);
+        face(o,[[x,roof,-d/2],[x,roof,d/2],[x,roof-.6,d/2],[x,roof-.6,-d/2]],'#fffef8','#d5d1c8',ra);
       }
       for(const z of [-d/2,d/2]){
-        face(o,[[-w/2,roof,z],[w/2,roof,z],[w/2,roof-.6,z],[-w/2,roof-.6,z]],'#f9f8f3','#d5d1c8',.95);
+        face(o,[[-w/2,roof,z],[w/2,roof,z],[w/2,roof-.6,z],[-w/2,roof-.6,z]],'#f9f8f3','#d5d1c8',ra);
       }
     }else if(p.kind==='round'){
       box(o,0,1.35,0,.32,2.7,.32,['#adaaa2','#888981','#a0a39d']);
@@ -459,7 +692,7 @@
       }
       try{
         window.Regal3D.render({
-          width,length,view:{...view},
+          width,length,view:{...view},viewMode:activeView,xrayRoofs,
           items:summaries.map(({o,p})=>({...o,w:p.w,d:p.d,kind:p.kind,
             selected:selectedKeys.has(o.key),bad:bad.has(o.key)}))
         });
@@ -568,6 +801,14 @@
         selected=selection().at(-1)?.key||null;renderAll();
       }
     }else if(action.mode==='item'||action.mode==='group'){
+      if(dragSnapshot){
+        const moved=dragSnapshot.items.some((prev,idx)=>{
+          const cur=items[idx];
+          return !cur||cur.x!==prev.x||cur.z!==prev.z;
+        });
+        if(moved)pushUndo(dragSnapshot);
+        dragSnapshot=null;
+      }
       renderAll();saveLocal();
     }
   }
@@ -581,6 +822,7 @@
     if(pointers.size>=2){
       const [a,b]=[...pointers.values()];
       if(dragging?.mode==='item'||dragging?.mode==='group')saveLocal();
+      dragSnapshot=null;
       dragging={mode:'gesture'};
       $('marquee-box').hidden=true;
       gesture={mid:midpoint(a,b),distance:gap(a,b)};
@@ -600,10 +842,12 @@
         choose(o.key,true);
         dragging={mode:'select'};
       }else if(selectedKeys.size>1&&selectedKeys.has(o.key)&&g){
+        dragSnapshot=snapshotState();
         dragging={mode:'group',startX:g.x,startZ:g.z,
           origins:selection().map(x=>({key:x.key,x:x.x,z:x.z}))};
       }else{
         choose(o.key);
+        dragSnapshot=snapshotState();
         dragging={mode:'item',key:o.key,dx:o.x-(g?.x??o.x),dz:o.z-(g?.z??o.z)};
       }
     }else if(additive&&activeView==='top'){
@@ -691,8 +935,16 @@
     if(e.key==='Escape'){choose(null);return;}
     const chosen=selection();if(!chosen.length)return;
     const moves={ArrowLeft:[-.5,0],ArrowRight:[.5,0],ArrowUp:[0,-.5],ArrowDown:[0,.5]};
-    if(moves[e.key]){e.preventDefault();for(const o of chosen){o.x+=moves[e.key][0];o.z+=moves[e.key][1];}renderAll();saveLocal();}
+    if(moves[e.key]){e.preventDefault();pushUndo();for(const o of chosen){o.x+=moves[e.key][0];o.z+=moves[e.key][1];}renderAll();saveLocal();}
     if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();removeSelected();}
+  });
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'){
+      const tag=document.activeElement?.tagName;
+      if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
+      e.preventDefault();
+      undo();
+    }
   });
   function setView(mode){
     activeView=mode;
@@ -703,9 +955,19 @@
       $('view-'+key).classList.toggle('active',key===mode);
       $('view-'+key).setAttribute('aria-pressed',String(key===mode));
     }
-    $('scene-mode').textContent=(mode==='top'?'Top view':mode==='eye'?'Eye-level view':'Perspective 3D')+' · 5 ft grid';
+    $('scene-mode').textContent=(mode==='top'?'Top view · See-through roofs':mode==='eye'?'Eye-level view':'Perspective 3D')+' · 5 ft grid';
     dirty=true;
   }
+  $('undo-action')?.addEventListener('click',undo);
+  $('mobile-tools-undo')?.addEventListener('click',undo);
+  $('toggle-xray')?.addEventListener('click',()=>{
+    xrayRoofs=!xrayRoofs;
+    const btn=$('toggle-xray');
+    btn.classList.toggle('active',xrayRoofs);
+    btn.setAttribute('aria-pressed',String(xrayRoofs));
+    dirty=true;
+    notify(xrayRoofs?'See-through tent roofs ON — tables beneath canopies stay visible.':'Solid tent roofs restored.');
+  });
   $('view-3d').addEventListener('click',()=>setView('3d'));
   $('view-top').addEventListener('click',()=>setView('top'));
   $('view-eye').addEventListener('click',()=>setView('eye'));
@@ -720,6 +982,10 @@
   });
   $('zoom-out').addEventListener('click',()=>{
     targetView.dist=clamp(targetView.dist*1.25,minCameraDistance(),maxCameraDistance());dirty=true;
+  });
+  $('template-strip')?.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-template]');
+    if(btn)applyTemplate(btn.dataset.template,true);
   });
   $('catalog').addEventListener('click',e=>{
     const button=e.target.closest('[data-add]');if(!button)return;
@@ -737,6 +1003,7 @@
   });
   $('selection-panel').addEventListener('click',e=>{
     const btn=e.target.closest('button');if(!btn)return;
+    if(btn.dataset.smart){handleSmartAction(btn.dataset.smart);return;}
     if(btn.dataset.rotate)rotate(Number(btn.dataset.rotate));
     if(btn.id==='delete-item')removeSelected();
     if(btn.id==='duplicate-item')duplicate();
@@ -745,7 +1012,10 @@
     const o=items.find(x=>x.key===selected);if(!o)return;
     if(e.target.id==='selected-x'||e.target.id==='selected-z'){
       const prop=e.target.id==='selected-x'?'x':'z';
-      if(Number.isFinite(e.target.valueAsNumber))o[prop]=snap(clamp(e.target.valueAsNumber,-200,200));
+      if(Number.isFinite(e.target.valueAsNumber)){
+        pushUndo();
+        o[prop]=snap(clamp(e.target.valueAsNumber,-200,200));
+      }
       renderAll();saveLocal();
     }
   });
@@ -829,6 +1099,7 @@
   $('mobile-dock-chairs').addEventListener('click',()=>chooseKind('chair'));
   $('mobile-dock-edit').addEventListener('click',e=>openMobileTools('edit',e.currentTarget));
   $('mobile-dock-arrange').addEventListener('click',e=>openMobileTools('arrange',e.currentTarget));
+  $('mobile-dock-quote')?.addEventListener('click',transferQuote);
   $('mobile-tools-edit-tab').addEventListener('click',()=>showMobileTab('edit'));
   $('mobile-tools-arrange-tab').addEventListener('click',()=>showMobileTab('arrange'));
   $('mobile-tools-close').addEventListener('click',closeMobileTools);
@@ -852,13 +1123,28 @@
   for(const id of ['lawn-width','lawn-length'])$(id).addEventListener('change',()=>{
     const el=$(id),n=el.valueAsNumber;
     if(!Number.isFinite(n)){el.value=id==='lawn-width'?width:length;return;}
+    pushUndo();
     if(id==='lawn-width')width=clamp(Math.round(n),20,200);else length=clamp(Math.round(n),20,200);
-    el.value=id==='lawn-width'?width:length;renderAll();saveLocal();
+    el.value=id==='lawn-width'?width:length;
+    targetView.dist=cameraFit();
+    renderAll();saveLocal();
+  });
+  document.querySelector('.yard-presets')?.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-yard]');if(!btn)return;
+    const [w,l]=String(btn.dataset.yard||'').split('x').map(Number);
+    if(!Number.isFinite(w)||!Number.isFinite(l))return;
+    pushUndo();
+    width=clamp(w,20,200);length=clamp(l,20,200);
+    $('lawn-width').value=width;$('lawn-length').value=length;
+    targetView.cx=0;targetView.cz=0;targetView.dist=cameraFit();
+    renderAll();saveLocal();
+    notify('Lawn size set to '+width+' × '+length+' ft.');
   });
   $('clear-design').addEventListener('click',()=>{
     if(!items.length)return;
-    if(!confirm('Clear every item from this event layout?'))return;
+    pushUndo();
     items=[];selected=null;selectedKeys.clear();renderAll();saveLocal();
+    notify('Canvas cleared — tap ↶ Undo anytime to restore.');
   });
 
   async function shareUrl() {
@@ -945,9 +1231,13 @@
     }
     renderCatalog();
     let restored=false;
+    const presetParam=pendingTemplate||new URLSearchParams(location.search).get('preset');
     if(location.hash.startsWith('#design=')){
       try{const data=await readShared(location.hash.slice(8));adopt(data);restored=true;notify('Shared event layout opened.');}
       catch(err){notify('Could not open the shared layout.');}
+    }
+    if(!restored&&presetParam&&['backyard-16','party-32','ceremony-24'].includes(presetParam)){
+      restored=applyTemplate(presetParam,true);
     }
     if(!restored){
       try{const raw=localStorage.getItem(LS_KEY);if(raw){adopt(JSON.parse(raw));restored=true;}}catch{}

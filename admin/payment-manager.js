@@ -98,9 +98,14 @@
     return cards.map((card) => `<div class="saved-card-row"><strong>${escapeHtml(card.card_brand || 'Card')} ending ${escapeHtml(card.last_4 || '—')}</strong><span>${escapeHtml(card.card_type || '')} · expires ${String(card.exp_month || '').padStart(2, '0')}/${escapeHtml(card.exp_year || '')}</span></div>`).join('');
   };
 
-  const paymentLinkMarkup = () => state.lastPaymentLink
-    ? `<div class="payment-link-result" id="payment-link-result"><strong>Payment link created</strong><a href="${escapeHtml(state.lastPaymentLink)}" target="_blank" rel="noopener">${escapeHtml(state.lastPaymentLink)}</a><button class="button button--quiet" id="copy-payment-link" type="button">Copy Link</button></div>`
-    : '<div class="payment-link-result" id="payment-link-result" hidden></div>';
+  const paymentLinkMarkup = () => {
+    if (!state.lastPaymentLink) return '<div class="payment-link-result" id="payment-link-result" hidden></div>';
+    const booking = state.booking || {};
+    const mailSubject = encodeURIComponent(`Regal Rentals — Secure Payment Link for ${booking.booking_number || 'Your Rental'}`);
+    const mailBody = encodeURIComponent(`Hi ${booking.customer_name || 'there'},\n\nHere is your secure Square payment link for Regal Rentals booking ${booking.booking_number || ''}:\n\n${state.lastPaymentLink}\n\nThank you,\nRegal Rentals`);
+    const mailHref = `mailto:${encodeURIComponent(booking.customer_email || '')}?subject=${mailSubject}&body=${mailBody}`;
+    return `<div class="payment-link-result" id="payment-link-result"><strong>Payment link created</strong><a class="payment-link-url" href="${escapeHtml(state.lastPaymentLink)}" target="_blank" rel="noopener">${escapeHtml(state.lastPaymentLink)}</a><div class="link-actions"><button class="button button--secondary" id="copy-payment-link" type="button">Copy Link</button><a class="button" href="${escapeHtml(mailHref)}">Email Payment Link</a><a class="button button--quiet" href="${escapeHtml(state.lastPaymentLink)}" target="_blank" rel="noopener">Preview ↗</a></div></div>`;
+  };
 
   const defaultAmountCents = (purpose) => {
     const summary = state.data?.summary || {};

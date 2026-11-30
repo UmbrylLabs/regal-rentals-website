@@ -12,12 +12,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/planner.css?v=20261020-1">
-  <link rel="stylesheet" href="/planner-regal.css?v=20261021-1">
-  <link rel="stylesheet" href="/planner-mobile.css?v=20261020-mobile2">
-  <link rel="stylesheet" href="/planner-3d.css?v=20261022-1">
-  <script src="/planner.js?v=20261022-2" defer></script>
-  <script src="/planner-3d.js?v=20261022-chair1" type="module"></script>
+  <link rel="stylesheet" href="/planner.css?v=20261129-ux1">
+  <link rel="stylesheet" href="/planner-regal.css?v=20261129-ux1">
+  <link rel="stylesheet" href="/planner-mobile.css?v=20261129-ux1">
+  <link rel="stylesheet" href="/planner-3d.css?v=20261129-ux1">
+  <script src="/planner.js?v=20261129-ux1" defer></script>
+  <script src="/planner-3d.js?v=20261022-chair1-ux2" type="module"></script>
   <title>3D Event Planner | Regal Rentals</title>
 </head>
 <body>
@@ -27,11 +27,11 @@
     <span class="header-divider" aria-hidden="true"></span>
     <span class="header-label">THE REGAL DESIGN STUDIO <span class="beta-tag">3D PLANNER</span></span>
     <div class="header-spacer"></div>
-    <a href="/" class="back-link">← Back to rentals</a>
+    <a href="/" class="back-link">← <span class="back-link__full">Back to rentals</span><span class="back-link__short">Rentals</span></a>
   </header>
   <main id="workspace">
     <div class="intro">
-      <div class="intro-copy"><p class="eyebrow"><span aria-hidden="true">✦</span> THE REGAL EXPERIENCE <span aria-hidden="true">✦</span></p><h1>Envision something extraordinary.</h1><p>Create a celebration worth remembering. Arrange life-size rentals, explore your layout, and make every detail your own.</p></div>
+      <div class="intro-copy"><p class="eyebrow"><span aria-hidden="true">✦</span> THE REGAL EXPERIENCE <span aria-hidden="true">✦</span></p><h1>Envision your celebration in 3D.</h1><p>Start with a 1-click guest layout or tap individual rentals below, explore from overhead or guest eye-level, and send your plan straight into a quote.</p></div>
       <div class="intro-actions">
         <button type="button" id="save-design" class="button button-muted">Save design</button>
         <button type="button" id="share-design" class="button button-muted">Share layout</button>
@@ -40,7 +40,15 @@
     </div>
     <div class="workspace">
       <aside class="sidebar sidebar-left" aria-label="Rental equipment">
-        <div class="sidebar-title"><span class="eyebrow">STEP 1</span><h2>Add equipment</h2><p>Tap an item to place it on the lawn.</p></div>
+        <div class="sidebar-title"><span class="eyebrow">STEP 1 · ADD OR QUICK-START</span><h2>Build your setup</h2><p>Start from a starter layout or tap pieces below.</p></div>
+        <div class="template-strip" id="template-strip" aria-label="Quick-start party templates">
+          <span class="template-strip__label">✦ 1-Click Starter Layouts</span>
+          <div class="template-strip__buttons">
+            <button type="button" class="template-btn" data-template="backyard-16"><strong>16-Guest Dinner</strong><small>2 round tables · 16 chairs</small></button>
+            <button type="button" class="template-btn" data-template="party-32"><strong>32-Guest Tent Party</strong><small>10×20 tent · 4 rounds · buffet</small></button>
+            <button type="button" class="template-btn" data-template="ceremony-24"><strong>24-Seat Ceremony</strong><small>4×6 aisle rows · welcome table</small></button>
+          </div>
+        </div>
         <div class="catalog-status" id="catalog-status" role="status" aria-live="polite">Loading published Regal Rentals equipment…</div>
         <div class="equipment-categories" id="equipment-categories" role="group" aria-label="Equipment category">
           <button type="button" class="chip active" data-filter="all" aria-pressed="true">All</button>
@@ -54,7 +62,14 @@
       <section class="scene-panel" aria-label="Interactive 3D event layout">
         <div class="scene-toolbar">
           <div class="scene-toolbar-left"><strong><span aria-hidden="true">✦</span> My event canvas</strong><span id="object-count">0 pieces</span></div>
-          <div class="scene-toolbar-right"><button type="button" id="view-3d" class="tool active" title="Perspective view" aria-pressed="true">3D view</button><button type="button" id="view-top" class="tool" title="Top-down view" aria-pressed="false">Top view</button><button type="button" id="view-eye" class="tool" title="View from guest height" aria-pressed="false">Eye level</button><button type="button" id="reset-camera" class="tool" title="Reset camera">Reset view</button></div>
+          <div class="scene-toolbar-right">
+            <button type="button" id="undo-action" class="tool" title="Undo last change (Ctrl+Z)" disabled>↶ Undo</button>
+            <button type="button" id="toggle-xray" class="tool" title="Make canopy roofs see-through so tables underneath stay visible" aria-pressed="false">⛺ X-Ray</button>
+            <button type="button" id="view-3d" class="tool active" title="Perspective view" aria-pressed="true">3D view</button>
+            <button type="button" id="view-top" class="tool" title="Top-down view" aria-pressed="false">Top view</button>
+            <button type="button" id="view-eye" class="tool" title="View from guest height" aria-pressed="false">Eye level</button>
+            <button type="button" id="reset-camera" class="tool" title="Reset camera">Reset</button>
+          </div>
         </div>
         <div class="canvas-wrap" id="canvas-wrap">
           <canvas id="scene-3d" aria-hidden="true" tabindex="-1"></canvas>
@@ -73,12 +88,26 @@
           </div>
           <strong id="selection-badge" aria-live="polite">0 selected</strong>
         </div>
-        <div class="scene-bottom"><div><span class="mini-label">LAWN SIZE</span><div class="size-fields"><label>Width <input id="lawn-width" type="number" min="20" max="200" step="5" value="60" inputmode="numeric"><small>ft</small></label><label>Length <input id="lawn-length" type="number" min="20" max="200" step="5" value="50" inputmode="numeric"><small>ft</small></label></div></div><div class="legend"><span><i class="legend-square"></i>Selected item</span><span><i class="legend-clash"></i>Overlap warning</span></div></div>
+        <div class="scene-bottom">
+          <div class="scene-bottom__lawn">
+            <span class="mini-label">LAWN SIZE &amp; QUICK PRESETS</span>
+            <div class="size-fields">
+              <label>Width <input id="lawn-width" type="number" min="20" max="200" step="5" value="60" inputmode="numeric"><small>ft</small></label>
+              <label>Length <input id="lawn-length" type="number" min="20" max="200" step="5" value="50" inputmode="numeric"><small>ft</small></label>
+              <div class="yard-presets" role="group" aria-label="Quick lawn sizes">
+                <button type="button" class="yard-preset" data-yard="30x25">Patio 30×25</button>
+                <button type="button" class="yard-preset" data-yard="60x50">Yard 60×50</button>
+                <button type="button" class="yard-preset" data-yard="90x70">Venue 90×70</button>
+              </div>
+            </div>
+          </div>
+          <div class="legend"><span><i class="legend-square"></i>Selected item</span><span><i class="legend-clash"></i>Overlap warning</span></div>
+        </div>
       </section>
       <aside class="sidebar sidebar-right" aria-label="Design details and quote estimate">
-        <div class="sidebar-title"><span class="eyebrow">STEP 2 · CUSTOMIZE</span><h2>Make it yours</h2><p>Tap items in the canvas, or use multi-select to build a group.</p></div>
+        <div class="sidebar-title"><span class="eyebrow">STEP 2 · CUSTOMIZE</span><h2>Make it yours</h2><p>Tap any table, tent, or chair for smart 1-click seating &amp; placement.</p></div>
         <div id="selection-panel-home" hidden></div>
-        <div class="selection-panel" id="selection-panel"><div class="selection-empty"><span class="selection-icon">✦</span><strong>Nothing selected</strong><p>Add equipment from the left or tap an item in the scene.</p></div></div>
+        <div class="selection-panel" id="selection-panel"><div class="selection-empty"><span class="selection-icon">✦</span><strong>Nothing selected</strong><p>Pick a 1-click starter layout on the left, or tap any table to auto-seat chairs around it.</p></div></div>
         <div id="arrange-panel-home" hidden></div>
         <div class="arrange-panel" id="arrange-panel" aria-label="Arrange selected equipment">
           <div class="arrange-head"><span class="eyebrow">STEP 3 · THE FINISHING TOUCH</span><h3>Arrange beautifully.</h3><p id="arrange-description">Select two or more pieces to create a custom formation.</p></div>
@@ -124,6 +153,7 @@
         <button id="mobile-tools-arrange-tab" type="button" aria-pressed="false">Arrange items</button>
       </div>
       <div class="mobile-tools-picks" role="group" aria-label="Quick selection">
+        <button id="mobile-tools-undo" type="button" disabled>↶ Undo</button>
         <button id="mobile-tools-chairs" type="button">Select chairs</button>
         <button id="mobile-tools-all" type="button">Select all</button>
         <button id="mobile-tools-clear" type="button">Deselect</button>
@@ -131,7 +161,10 @@
       <div id="mobile-tools-content" class="mobile-tools-content"></div>
     </section>
     <nav id="mobile-planner-dock" class="mobile-planner-dock" aria-label="Quick event planner actions">
-      <div class="mobile-dock-selection"><span class="mobile-dock-dot"></span><span id="mobile-dock-count" aria-live="polite">0 selected</span></div>
+      <div class="mobile-dock-top">
+        <div class="mobile-dock-selection"><span class="mobile-dock-dot"></span><span id="mobile-dock-count" aria-live="polite">0 selected</span><span id="mobile-dock-summary" class="mobile-dock-summary">0 seats</span></div>
+        <button type="button" id="mobile-dock-quote" class="mobile-dock-quote" disabled>Quote →</button>
+      </div>
       <div class="mobile-dock-buttons">
         <button id="mobile-dock-multi" type="button" aria-pressed="false" aria-label="Toggle multi-select"><span aria-hidden="true">☐</span> Multi</button>
         <button id="mobile-dock-chairs" type="button"><span aria-hidden="true">▥</span> Chairs</button>

@@ -51,8 +51,31 @@
     if (proof) proofHost.appendChild(proof);
   };
 
+  const scrollHint = document.getElementById('agreement-scroll-hint');
+  const setStepDone = (stepName, done) => {
+    const item = document.querySelector(`[data-sign-step="${stepName}"]`);
+    if (item) item.classList.toggle('is-done', Boolean(done));
+  };
+
+  agreement.addEventListener('scroll', () => {
+    const remaining = agreement.scrollHeight - agreement.scrollTop - agreement.clientHeight;
+    if (remaining <= 48) {
+      if (scrollHint) {
+        scrollHint.textContent = 'Terms reviewed ✓';
+        scrollHint.classList.add('is-complete');
+      }
+      setStepDone('review', true);
+    }
+  }, { passive: true });
+
   form.addEventListener('change', (event) => {
-    if (event.target?.name === 'paymentSecurityMethod') updatePaymentSummary();
+    if (event.target?.name === 'paymentSecurityMethod') {
+      updatePaymentSummary();
+      setStepDone('payment', true);
+    }
+    if (event.target?.id === 'signature-consent') {
+      setStepDone('sign', event.target.checked);
+    }
   });
 
   const observer = new MutationObserver(() => {

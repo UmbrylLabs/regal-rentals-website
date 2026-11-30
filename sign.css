@@ -1,1 +1,499 @@
-:root{--purple:#26063f;--gold:#c9982e;--cream:#fffaf0;--line:#e8dac0;--ink:#24192c;--muted:#6f6377;--danger:#a32727;--ok:#1f7a49;--shadow:0 18px 50px rgba(38,6,63,.12)}*{box-sizing:border-box}body{margin:0;background:#f7f0e3;color:var(--ink);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.6}.sign-header{padding:12px 24px;background:var(--cream);border-bottom:1px solid var(--line)}.sign-brand{display:flex;align-items:center;gap:10px;color:var(--purple);font-family:Georgia,serif;font-weight:900;text-decoration:none}.sign-brand img{width:44px;height:52px;object-fit:contain}.sign-shell{width:min(100% - 28px,900px);margin:36px auto 70px}.loading-card,.error-card,.success-card,.agreement-card,.signature-card,.sign-summary{padding:28px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}.sign-summary{margin-bottom:20px}.sign-summary h1,.loading-card h1,.error-card h1,.success-card h1{margin:6px 0;color:var(--purple);font-family:Georgia,serif}.eyebrow{margin:0;color:var(--gold);font-weight:900;text-transform:uppercase;letter-spacing:.15em;font-size:12px}.agreement-card{margin-bottom:20px}.agreement h1{font-family:Georgia,serif;color:var(--purple);line-height:1.2}.agreement h2{margin-top:28px;color:var(--purple);font-size:20px}.agreement h3{color:var(--purple)}.agreement p,.agreement li{max-width:78ch}.agreement ul{padding-left:22px}.agreement-title{text-align:center;border-bottom:2px solid var(--line);padding-bottom:20px}.agreement-title h1{margin:8px 0}.agreement-brand{font-weight:900;letter-spacing:.08em;color:var(--gold)}.agreement-warning,.legal-callout{padding:16px;border:2px solid var(--gold);background:var(--cream);border-radius:12px}.agreement-warning{margin:22px 0}.booking-summary,.agreement-addendum,.agreement-schedule,.agreement-acknowledgments{margin:24px 0;padding:20px;border:1px solid var(--line);border-radius:14px;background:#fffdf8}.booking-facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}.booking-facts div{padding:10px;border-bottom:1px solid var(--line)}.booking-facts dt{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800}.booking-facts dd{margin:4px 0 0}.booking-items{list-style:none;padding:0!important}.booking-items li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);max-width:none}.included-modules{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0;padding:14px;background:var(--cream);border:1px solid var(--line);border-radius:12px}.included-modules strong{width:100%}.included-modules span{padding:5px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13px}.agreement-section{padding-top:2px}.agreement-section.legal-callout h2{margin-top:0}.addendum-label{text-transform:uppercase;letter-spacing:.12em;color:var(--gold);font-size:12px;font-weight:900}.agreement-addendum{border-left:5px solid var(--gold)}.charge-list{display:grid;gap:12px}.charge-list div{padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}.charge-list h3{margin:0 0 6px;color:var(--purple);font-size:16px}.charge-list p{margin:0}.agreement-footer{display:flex;justify-content:space-between;gap:16px;margin-top:32px;padding-top:18px;border-top:2px solid var(--line);font-size:12px;color:var(--muted)}.agreement-note{padding:14px;border-left:4px solid var(--gold);background:var(--cream)}.signature-card{display:grid;gap:18px}.signature-card h2{margin:0;color:var(--purple);font-family:Georgia,serif}.signature-card label{display:grid;gap:8px;color:var(--purple);font-weight:800}.signature-card input[type=text]{width:100%;padding:13px;border:1px solid #d9ccb4;border-radius:12px;font:inherit}.canvas-label{display:flex;align-items:center;justify-content:space-between}.canvas-label button{border:1px solid var(--line);background:#fff;color:var(--purple);padding:8px 12px;border-radius:8px;font-weight:800;cursor:pointer}canvas{width:100%;height:auto;touch-action:none;background:#fff;border:2px solid #cdbd9d;border-radius:12px}.consent{grid-template-columns:auto 1fr!important;align-items:flex-start}.consent input{width:20px;height:20px;margin-top:3px;accent-color:var(--purple)}.sign-button,.success-card button{border:0;border-radius:10px;padding:14px 20px;background:var(--purple);color:#fff;font:inherit;font-weight:900;cursor:pointer}.form-message{min-height:1.5em;margin:0;color:var(--muted)}.form-message.error{color:var(--danger)}.success-card{text-align:center}.success-card code{display:block;margin:12px 0 22px;padding:12px;background:var(--cream);overflow-wrap:anywhere}.error-card{color:var(--danger)}.signed-proof{margin-top:30px;padding-top:22px;border-top:2px solid var(--line)}.stored-signature{max-width:600px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:10px}.stored-signature svg{display:block;width:100%;height:auto}.signed-proof code{overflow-wrap:anywhere}@media(max-width:620px){.sign-shell{margin-top:20px}.loading-card,.error-card,.success-card,.agreement-card,.signature-card,.sign-summary{padding:20px;border-radius:16px}.booking-facts{grid-template-columns:1fr}.booking-items li,.agreement-footer{display:block}.booking-items span{display:block;margin-top:4px}.legal-callout{font-size:14px}}@media print{.sign-header,.signature-card,.success-card button{display:none!important}body{background:#fff}.sign-shell{width:100%;margin:0}.agreement-card,.sign-summary{box-shadow:none;border:0}.success-card{display:none!important}.agreement-addendum,.booking-summary,.agreement-schedule,.agreement-acknowledgments{break-inside:avoid}.legal-callout{break-inside:avoid}}
+:root {
+  color-scheme: only light;
+  --purple: #26063f;
+  --gold: #c9982e;
+  --cream: #fffaf0;
+  --line: #e8dac0;
+  --ink: #24192c;
+  --muted: #6f6377;
+  --danger: #a32727;
+  --ok: #1f7a49;
+  --shadow: 0 18px 50px rgba(38, 6, 63, .1);
+  --serif: "Libre Baskerville", Georgia, "Times New Roman", serif;
+  --sans: "DM Sans", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: #f7f1e6;
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.62;
+}
+
+.sign-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 12px 24px;
+  background: rgba(255, 250, 240, .96);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+}
+
+.sign-header__inner {
+  width: min(100%, 900px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sign-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--purple);
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 18px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sign-brand img {
+  width: 38px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.sign-header__trust {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--purple);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+.sign-shell {
+  width: min(100% - 28px, 900px);
+  margin: 30px auto 72px;
+}
+
+.loading-card,
+.error-card,
+.success-card,
+.agreement-card,
+.signature-card,
+.sign-summary {
+  padding: 28px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+}
+
+.sign-summary { margin-bottom: 20px; }
+
+.sign-summary__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.sign-summary__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.jump-sign-btn,
+.print-draft-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.jump-sign-btn {
+  background: var(--purple);
+  color: #fff;
+  border: 1px solid var(--purple);
+}
+.jump-sign-btn:hover { background: #3b135e; }
+
+.print-draft-btn {
+  background: var(--cream);
+  color: var(--purple);
+  border: 1px solid var(--line);
+}
+.print-draft-btn:hover { background: #f3e8d2; }
+
+.sign-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  list-style: none;
+  padding: 16px 0 0;
+  margin: 16px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.sign-steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: #fbf8f1;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.sign-steps li span {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ede3cf;
+  color: var(--purple);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sign-steps li.is-active {
+  color: var(--purple);
+  border-color: #dec697;
+  background: var(--cream);
+}
+
+.sign-steps li.is-done {
+  color: var(--ok);
+  border-color: #b7dec6;
+  background: #f3fbf6;
+}
+
+.sign-steps li.is-done span {
+  background: var(--ok);
+  color: #fff;
+}
+
+.sign-summary h1,
+.loading-card h1,
+.error-card h1,
+.success-card h1 {
+  margin: 6px 0;
+  color: var(--purple);
+  font-family: var(--serif);
+  font-size: clamp(24px, 3.3vw, 32px);
+  line-height: 1.22;
+}
+
+#sign-meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #a87b22;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  font-size: 11.5px;
+}
+
+.agreement-card { margin-bottom: 20px; }
+.agreement h1 { font-family: var(--serif); color: var(--purple); line-height: 1.24; font-size: clamp(22px, 3vw, 29px); }
+.agreement h2 { margin-top: 28px; color: var(--purple); font-family: var(--serif); font-size: 19px; }
+.agreement h3 { color: var(--purple); font-size: 15.5px; }
+.agreement p, .agreement li { max-width: 78ch; }
+.agreement ul { padding-left: 22px; }
+
+.agreement-title {
+  text-align: center;
+  border-bottom: 2px solid var(--line);
+  padding-bottom: 20px;
+}
+.agreement-title h1 { margin: 8px 0; }
+.agreement-brand { font-weight: 800; letter-spacing: .1em; color: #a87b22; font-size: 12px; }
+
+.agreement-warning,
+.legal-callout {
+  padding: 16px 18px;
+  border: 2px solid var(--gold);
+  background: var(--cream);
+  border-radius: 12px;
+}
+.agreement-warning { margin: 22px 0; }
+
+.booking-summary,
+.agreement-addendum,
+.agreement-schedule,
+.agreement-acknowledgments {
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffdf8;
+}
+
+.booking-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 18px;
+}
+.booking-facts div {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+  border-radius: 8px;
+}
+.booking-facts dt {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted);
+  font-weight: 800;
+}
+.booking-facts dd { margin: 4px 0 0; font-weight: 600; }
+
+.booking-items { list-style: none; padding: 0 !important; }
+.booking-items li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  max-width: none;
+}
+.booking-items li:last-child { border-bottom: 0; }
+.booking-items span { color: var(--muted); font-weight: 700; font-size: 13.5px; }
+
+.included-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+  padding: 14px 16px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.included-modules strong { width: 100%; color: var(--purple); font-size: 13px; }
+.included-modules span {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--purple);
+}
+
+.agreement-section { padding-top: 2px; }
+.agreement-section.legal-callout { margin: 22px 0; }
+.agreement-section.legal-callout h2 { margin-top: 0; }
+
+.addendum-label {
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: #a87b22;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.agreement-addendum { border-left: 5px solid var(--gold); }
+
+.charge-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.charge-list div { padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.charge-list h3 { margin: 0 0 6px; color: var(--purple); font-size: 15px; }
+.charge-list p { margin: 0; font-size: 13.5px; }
+
+.agreement-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 2px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.agreement-note { padding: 14px; border-left: 4px solid var(--gold); background: var(--cream); border-radius: 8px; }
+
+.signature-card {
+  display: grid;
+  gap: 18px;
+  scroll-margin-top: 84px;
+}
+.signature-card__header { display: grid; gap: 4px; }
+.signature-card h2 { margin: 0; color: var(--purple); font-family: var(--serif); font-size: 24px; }
+.signature-card label { display: grid; gap: 8px; color: var(--purple); font-weight: 800; }
+.signature-card input[type=text] {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #d9ccb4;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+
+.canvas-label { display: flex; align-items: center; justify-content: space-between; }
+.canvas-label button {
+  border: 1px solid var(--line);
+  background: var(--cream);
+  color: var(--purple);
+  padding: 7px 13px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.signature-pad-wrap {
+  position: relative;
+}
+
+canvas#signature-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+  background: linear-gradient(to bottom, #ffffff 0%, #ffffff 76%, #efe4cf 76.5%, #ffffff 77.5%);
+  border: 2px solid #cdbd9d;
+  border-radius: 12px;
+}
+
+.signature-pad-guide {
+  position: absolute;
+  left: 16px;
+  bottom: 11px;
+  pointer-events: none;
+  color: #96879f;
+  font-size: 11.5px;
+  font-weight: 700;
+  transition: opacity .18s;
+}
+.signature-pad-wrap.has-ink .signature-pad-guide { opacity: .35; }
+
+.consent { grid-template-columns: auto 1fr !important; align-items: flex-start; gap: 12px !important; }
+.consent span { font-weight: 600; color: var(--ink); font-size: 14px; line-height: 1.55; }
+.consent input { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--purple); }
+
+.sign-button,
+.success-card button {
+  border: 0;
+  border-radius: 11px;
+  padding: 15px 22px;
+  background: var(--purple);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(38, 6, 63, .18);
+}
+.sign-button:hover,
+.success-card button:hover { background: #3b135e; }
+
+.form-message { min-height: 1.5em; margin: 0; color: var(--muted); font-weight: 700; }
+.form-message.error { color: var(--danger); }
+
+.success-card {
+  margin-bottom: 22px;
+  text-align: center;
+  border-color: #b7dec6;
+  background: linear-gradient(180deg, #f6fcf8 0%, #ffffff 48%);
+}
+.success-card__badge {
+  display: inline-flex;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: #e4f6eb;
+  border: 1px solid #b3dfc4;
+  color: var(--ok);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.success-next-steps {
+  max-width: 640px;
+  margin: 16px auto;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--cream);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.success-next-steps strong { display: block; color: var(--purple); margin-bottom: 4px; }
+.success-next-steps p { margin: 0; color: var(--ink); font-size: 14px; }
+.evidence-label { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+.success-card code {
+  display: block;
+  margin: 0 auto 20px;
+  max-width: 640px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--cream);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.error-card { color: var(--danger); }
+.signed-proof { margin-top: 30px; padding-top: 22px; border-top: 2px solid var(--line); }
+.stored-signature { max-width: 600px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.stored-signature svg { display: block; width: 100%; height: auto; }
+.signed-proof code { overflow-wrap: anywhere; }
+
+@media (max-width: 680px) {
+  .sign-header { padding: 10px 14px; }
+  .sign-brand { font-size: 16px; gap: 7px; }
+  .sign-brand img { width: 32px; height: 38px; }
+  .sign-header__trust { font-size: 10px; padding: 4px 8px; }
+  .sign-shell { width: calc(100% - 20px); margin-top: 16px; }
+  .loading-card, .error-card, .success-card, .agreement-card, .signature-card, .sign-summary {
+    padding: 18px 16px;
+    border-radius: 16px;
+  }
+  .sign-summary__top { flex-direction: column; align-items: stretch; gap: 12px; }
+  .sign-summary__actions { width: 100%; }
+  .jump-sign-btn, .print-draft-btn { flex: 1; }
+  .sign-steps { grid-template-columns: 1fr; gap: 7px; }
+  .booking-facts, .charge-list { grid-template-columns: 1fr; }
+  .booking-items li, .agreement-footer { display: block; }
+  .booking-items span { display: block; margin-top: 4px; }
+  .legal-callout { font-size: 14px; padding: 14px; }
+  .signature-pad-guide { font-size: 10.5px; left: 12px; bottom: 8px; }
+}
+
+@media print {
+  .sign-header, .signature-card, .success-card, .sign-summary__actions, .sign-steps { display: none !important; }
+  body { background: #fff; }
+  .sign-shell { width: 100%; margin: 0; }
+  .agreement-card, .sign-summary { box-shadow: none; border: 0; padding: 0; }
+  .agreement-addendum, .booking-summary, .agreement-schedule, .agreement-acknowledgments, .legal-callout { break-inside: avoid; }
+}

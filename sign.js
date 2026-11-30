@@ -56,6 +56,20 @@
       ${selectedSecurity ? `<p><strong>Payment method and security:</strong> ${escapeHtml(selectedSecurity)}</p>` : ''}
       <p><strong>Evidence reference:</strong> <code>${escapeHtml(evidenceSha256)}</code></p>
     `;
+    const jumpBtn = document.getElementById('jump-to-signature');
+    if (jumpBtn) jumpBtn.hidden = true;
+    const steps = document.getElementById('sign-steps');
+    if (steps) steps.hidden = true;
+    const nextCopy = document.getElementById('success-next-copy');
+    if (nextCopy) {
+      if (paymentSecurityMethod === 'credit_card') {
+        nextCopy.textContent = 'You selected Credit Card (no refundable deposit; card stored securely on file). Regal Rentals will send your secure Square payment link to complete your reservation.';
+      } else if (paymentSecurityMethod === 'debit_card') {
+        nextCopy.textContent = `You selected Debit Card (50% refundable security deposit of ${money(depositCents)}). Regal Rentals will send your secure Square payment link for the rental balance and refundable deposit.`;
+      } else if (paymentSecurityMethod === 'cash') {
+        nextCopy.textContent = `You selected Cash (50% refundable security deposit of ${money(depositCents)}). Regal Rentals will coordinate cash collection and receipt confirmation before equipment release.`;
+      }
+    }
   };
 
   const showError = (message) => {
@@ -90,6 +104,7 @@
     canvas.setPointerCapture(event.pointerId);
     activeStroke = [pointerPosition(event)];
     strokes.push(activeStroke);
+    canvas.closest('.signature-pad-wrap')?.classList.add('has-ink');
   });
 
   canvas.addEventListener('pointermove', (event) => {
@@ -117,6 +132,7 @@
     strokes.length = 0;
     activeStroke = null;
     context.clearRect(0, 0, canvas.width, canvas.height);
+    canvas.closest('.signature-pad-wrap')?.classList.remove('has-ink');
   });
 
   const configurePaymentChoice = (security) => {
@@ -224,5 +240,6 @@
   });
 
   document.getElementById('print-agreement').addEventListener('click', () => window.print());
+  document.getElementById('print-draft-btn')?.addEventListener('click', () => window.print());
   loadAgreement();
 })();
