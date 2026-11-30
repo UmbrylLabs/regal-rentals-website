@@ -29,7 +29,7 @@ export function determineAgreementModules(items = []) {
 
 const moduleTitles = {
   furnishings: 'Tables, Chairs, Event Furnishings & Decor',
-  canopy: '10 × 10 Pop-Up Canopies',
+  canopy: 'Pop-Up Canopies & Shade Structures',
   games: 'Portable Mini Golf & Non-Powered Backyard Games',
   photo: 'Photo Booths, Audio Guestbooks & Recording Equipment',
   av: 'Projectors, Audio, Lighting, Fans, Misters & Electrical Equipment',
@@ -50,7 +50,7 @@ function summary(booking, items, paymentMethod, depositCents) {
     <div><dt>Event window</dt><dd>${esc(dateTime(booking.event_start_at))} through ${esc(dateTime(booking.event_end_at))}</dd></div>
     <div><dt>Location</dt><dd>${esc(location)}</dd></div><div><dt>Known subtotal</dt><dd>${esc(money(booking.subtotal_cents))}</dd></div>
     <div><dt>Payment security</dt><dd>${esc(security)}</dd></div><div><dt>Balance due</dt><dd>Before release unless the confirmed quote says otherwise</dd></div>
-  </dl><h3>Rental items</h3><ul class="booking-items">${items.map((item) => `<li><strong>${esc(item.quantity)} × ${esc(item.name)}</strong><span>${item.unit_price_cents == null ? 'Price to be confirmed' : `${esc(money(item.unit_price_cents))} each`}</span></li>`).join('')}</ul></section>`;
+  </dl><h3>Rental items</h3><ul class="booking-items">${items.map((item) => `<li><strong>${esc(item.quantity)} × ${esc(item.name)}</strong><span>${item.unit_price_cents == null ? 'Price to be confirmed' : `${esc(money(item.unit_price_cents))} each · ${esc(money(Number(item.unit_price_cents) * Number(item.quantity)))}`}</span></li>`).join('')}</ul></section>`;
 }
 
 function core(booking, modules, paymentMethod) {

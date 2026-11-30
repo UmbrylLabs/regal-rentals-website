@@ -237,11 +237,17 @@
   border-color:#c9a66b;
   box-shadow:0 10px 26px rgba(41,22,63,.11);
 }
+.card-meta-row {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  width:100%;
+  margin-bottom:8px;
+}
+.card-meta-row:empty {display:none}
+.card-meta-row .capacity-pill {margin-bottom:0}
 .in-quote-badge {
-  position:absolute;
-  top:10px;
-  right:10px;
-  z-index:3;
   display:inline-flex;
   align-items:center;
   gap:4px;
@@ -252,7 +258,8 @@
   font-size:10.5px;
   font-weight:800;
   letter-spacing:.01em;
-  box-shadow:0 4px 12px rgba(41,22,63,.22);
+  line-height:1.25;
+  box-shadow:0 2px 8px rgba(41,22,63,.16);
 }
 .in-quote-badge[hidden] {display:none!important}
 .rental-catalog .product-card:hover {
@@ -335,7 +342,7 @@
 .rental-catalog .product-card__details .add-to-quote {
   display:flex;
   justify-content:center;
-  gap:10px;
+  gap:8px;
   align-items:center;
   padding:12px 14px;
   margin-top:auto;
@@ -346,9 +353,18 @@
   color:#fff;
   font-size:12px;
   font-weight:800;
+  white-space:nowrap;
 }
 .rental-catalog .product-card__details .add-to-quote:hover {background:#4c3260}
-.rental-catalog .product-card__details .add-to-quote span {font-size:17px}
+.rental-catalog .product-card__details .add-to-quote.is-added {
+  background:#faf4ea;
+  border-color:#c69e57;
+  color:#29163f;
+}
+.rental-catalog .product-card__details .add-to-quote.is-added:hover {
+  background:#f2e6d1;
+}
+.rental-catalog .product-card__details .add-to-quote span {font-size:16px;line-height:1}
 .rental-catalog .package-card {
   border:1px solid #e8dfd6;
   border-radius:12px;
@@ -364,7 +380,13 @@
   border-radius:6px;
   min-height:44px;
 }
+.rental-catalog .package-to-quote.is-added {
+  background:#2b173f;
+  border-color:#2b173f;
+  color:#fff;
+}
 .rental-catalog .package-to-quote:hover {background:#f5e9d7}
+.rental-catalog .package-to-quote.is-added:hover {background:#43285c}
 .catalog-empty {
   display:flex;
   flex-direction:column;
@@ -438,6 +460,9 @@
   .rental-catalog .product-card__image {height:185px}
 }
 @media(max-width:760px){
+  body.has-mobile-quote {
+    padding-bottom:calc(88px + env(safe-area-inset-bottom,0px));
+  }
   .rental-catalog {padding-top:58px}
   .catalog-intro {margin-bottom:20px}
   .catalog-intro h2 {font-size:clamp(29px,7.4vw,43px);margin:11px 0 10px}
@@ -461,11 +486,14 @@
   .rental-catalog .product-card__details {padding:14px}
   .rental-catalog .product-card__image {height:158px}
   .rental-catalog .product-card h3 {font-size:15px}
-  .rental-catalog .product-card__details .add-to-quote {font-size:11.5px;padding:11px 10px}
-  .rental-catalog .product-quantity {grid-template-columns:1fr;gap:6px}
-  .qty-stepper {width:100%;justify-content:space-between}
-  .qty-stepper input {flex:1;width:auto!important}
-  .qty-step {width:38px}
+  .rental-catalog .product-card__details .add-to-quote {font-size:11.5px;padding:10px 8px;min-height:41px}
+  .rental-catalog .product-quantity {grid-template-columns:1fr;gap:5px;margin:5px 0 10px}
+  .rental-catalog .product-quantity select[data-quantity-preset] {display:none}
+  .qty-stepper {width:100%;justify-content:space-between;height:38px}
+  .qty-stepper input {flex:1;width:auto!important;height:36px!important;min-height:36px!important}
+  .qty-step {width:36px;height:36px}
+  .card-meta-row {gap:5px;margin-bottom:6px}
+  .in-quote-badge {font-size:9.5px;padding:3px 7px}
   .rental-catalog .package-card__picture {height:100%;min-height:178px}
   .rental-catalog .package-card__body {padding:16px}
   .rental-catalog .package-card h3 {font-size:17px}

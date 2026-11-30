@@ -15,17 +15,40 @@
   };
   let inquiries = [];
 
+  const badge = document.querySelector('#nav-inquiries-badge');
+  const dashboardView = document.querySelector('#dashboard-view');
+
+  const extractPlannerUrl = details => {
+    const match = String(details || '').match(/https:\/\/[^\s"'<>]+\/planner#design=[A-Za-z0-9_-]+/);
+    if (!match) return '';
+    try {
+      const parsed = new URL(match[0]);
+      return parsed.protocol === 'https:' && parsed.pathname === '/planner' && parsed.hash.startsWith('#design=')
+        ? parsed.href : '';
+    } catch { return ''; }
+  };
+
+  const syncUnreadCount = newCount => {
+    if (badge) {
+      badge.hidden = newCount <= 0;
+      badge.textContent = String(newCount);
+    }
+    window.dispatchEvent(new CustomEvent('regal:inquiries-updated', { detail: { newCount, total: inquiries.length } }));
+  };
+
   const show = () => {
+    const newCount = inquiries.filter(x => x.status === 'new').length;
+    syncUnreadCount(newCount);
     if (!inquiries.length) {
       container.innerHTML = '<p class="inquiry-empty">No website inquiries yet.</p>';
       count.textContent = '0 inquiries';
       return;
     }
-    const newCount = inquiries.filter(x => x.status === 'new').length;
     count.textContent = String(newCount) + ' new / ' + String(inquiries.length) + ' total';
     container.innerHTML = inquiries.map(lead => {
       const items = Array.isArray(lead.items) ? lead.items : [];
       const rentalWindow = String(lead.details||'').startsWith('RENTAL DATES & SERVICES');
+      const plannerUrl = extractPlannerUrl(lead.details);
       const mailSubject = encodeURIComponent('Regal Rentals — '+(rentalWindow?'Your rental starting ':'Your event on ')+lead.event_date);
       const mailBody = encodeURIComponent('Hi ' + lead.name + ',\n\nThanks for contacting Regal Rentals about your event.\n\n');
       const mailHref = 'mailto:' + encodeURIComponent(lead.email) + '?subject=' + mailSubject + '&body=' + mailBody;
@@ -39,6 +62,7 @@
         (lead.phone ? ' · ' + escapeHtml(lead.phone) : '') + '</dd></div></dl>' +
         (lead.details ? '<p class="inquiry-details">' + escapeHtml(lead.details) + '</p>' : '') +
         '<div class="inquiry-actions"><a class="button button--secondary" href="' + escapeHtml(mailHref) + '">Reply by email</a>' +
+        (plannerUrl ? '<a class="button button--secondary" href="' + escapeHtml(plannerUrl) + '" target="_blank" rel="noopener">Open 3D Layout ↗</a>' : '') +
         (lead.booking_id
           ? '<button class="button" type="button" data-inquiry-open-booking="' + escapeHtml(lead.booking_id) + '">Open booking</button>'
           : '<button class="button" type="button" data-inquiry-convert="' + escapeHtml(lead.id) + '">Create booking</button>') +
@@ -62,6 +86,17 @@
   };
   button.addEventListener('click',load);
   refresh?.addEventListener('click',load);
+  if (dashboardView && typeof MutationObserver !== 'undefined') {
+    let autoLoaded = false;
+    const maybeLoad = () => {
+      if (!autoLoaded && !dashboardView.hidden) {
+        autoLoaded = true;
+        load();
+      }
+    };
+    maybeLoad();
+    new MutationObserver(maybeLoad).observe(dashboardView, { attributes: true, attributeFilter: ['hidden'] });
+  }
   container.addEventListener('click',async event => {
     const convert = event.target.closest('[data-inquiry-convert]');
     if (convert) {

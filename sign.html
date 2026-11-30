@@ -3,27 +3,66 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="darkreader-lock" />
   <title>Sign Rental Agreement | Regal Rentals</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" href="/assets/regal-compact-rr.svg?v=20261012" type="image/svg+xml" />
-  <link rel="stylesheet" href="/sign.css" />
-  <link rel="stylesheet" href="/sign-security.css?v=20260726-2" />
-  <link rel="stylesheet" href="/sign-review.css?v=20260727-1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Libre+Baskerville:wght@700&display=swap" />
+  <link rel="stylesheet" href="/sign.css?v=20261129-ux2" />
+  <link rel="stylesheet" href="/sign-security.css?v=20261129-ux2" />
+  <link rel="stylesheet" href="/sign-review.css?v=20261129-ux2" />
 </head>
 <body>
   <header class="sign-header">
-    <a href="/" class="sign-brand"><img src="/assets/regal-compact-rr.svg?v=20261012" alt="" /><span>Regal Rentals</span></a>
+    <div class="sign-header__inner">
+      <a href="/" class="sign-brand"><img src="/assets/regal-compact-rr.svg?v=20261012" alt="" /><span>Regal Rentals</span></a>
+      <span class="sign-header__trust">Encrypted E-Signature</span>
+    </div>
   </header>
   <main class="sign-shell">
     <section class="loading-card" id="loading-card"><h1>Loading Agreement</h1><p>Please wait while the secure agreement is retrieved.</p></section>
     <section id="error-card" class="error-card" hidden><h1>Agreement Unavailable</h1><p id="error-message"></p></section>
+
+    <section class="success-card" id="success-card" hidden>
+      <span class="success-card__badge">Signed &amp; Recorded</span>
+      <h1>Agreement Signed</h1>
+      <p>Your electronic signature and payment-method selection were recorded successfully.</p>
+      <div class="success-next-steps" id="success-next-steps">
+        <strong>What happens next:</strong>
+        <p id="success-next-copy">Regal Rentals has received your signed agreement and will send your secure payment instructions before equipment release.</p>
+      </div>
+      <p class="evidence-label"><strong>Verification SHA-256 reference:</strong></p>
+      <code id="evidence-hash"></code>
+      <button type="button" id="print-agreement">Print or Save Signed Copy (PDF)</button>
+    </section>
+
     <section id="signing-view" hidden>
-      <div class="sign-summary"><p class="eyebrow">Secure electronic signature</p><h1 id="sign-title">Rental Agreement</h1><p id="sign-meta"></p></div>
+      <div class="sign-summary">
+        <div class="sign-summary__top">
+          <div>
+            <p class="eyebrow">Secure electronic signature</p>
+            <h1 id="sign-title">Rental Agreement</h1>
+            <p id="sign-meta"></p>
+          </div>
+          <div class="sign-summary__actions" id="sign-quick-actions">
+            <a class="jump-sign-btn" id="jump-to-signature" href="#signature-form">Jump to Sign ↓</a>
+            <button type="button" class="print-draft-btn" id="print-draft-btn">Print / PDF</button>
+          </div>
+        </div>
+        <ol class="sign-steps" id="sign-steps" aria-label="Signing steps">
+          <li class="is-active" data-sign-step="review"><span>1</span>Review Agreement</li>
+          <li data-sign-step="payment"><span>2</span>Payment Method</li>
+          <li data-sign-step="sign"><span>3</span>Sign &amp; Confirm</li>
+        </ol>
+      </div>
 
       <section class="agreement-review-shell" aria-labelledby="agreement-review-title">
         <div class="agreement-review-heading">
           <div><p class="eyebrow">Full legal terms</p><h2 id="agreement-review-title">Review the Complete Agreement</h2><p>The complete agreement is contained in the box below.</p></div>
-          <span class="agreement-scroll-hint">Scroll inside this box</span>
+          <span class="agreement-scroll-hint" id="agreement-scroll-hint">Scroll inside this box</span>
         </div>
         <div class="agreement-card agreement-scroll-box" id="agreement-content" tabindex="0" aria-label="Complete rental agreement. Scroll within this box to review all terms."></div>
       </section>
@@ -43,7 +82,10 @@
       <div id="signed-proof-host" aria-live="polite"></div>
 
       <form class="signature-card" id="signature-form">
-        <h2>Review and Sign</h2>
+        <div class="signature-card__header">
+          <p class="eyebrow">Final step</p>
+          <h2>Review and Sign</h2>
+        </div>
         <fieldset class="payment-security-choice" id="payment-security-choice" hidden>
           <legend>Choose How You Will Pay</legend>
           <p>Your payment method determines whether a refundable security deposit is required. Your selection becomes part of the signed agreement.</p>
@@ -64,17 +106,17 @@
         </fieldset>
         <label>Legal name<input id="typed-name" type="text" autocomplete="name" required maxlength="150" /></label>
         <div class="canvas-label"><strong>Draw your signature</strong><button type="button" id="clear-signature">Clear</button></div>
-        <canvas id="signature-canvas" width="600" height="200" aria-label="Signature drawing area"></canvas>
+        <div class="signature-pad-wrap">
+          <canvas id="signature-canvas" width="600" height="200" aria-label="Signature drawing area"></canvas>
+          <span class="signature-pad-guide" aria-hidden="true">✕ Sign with finger or mouse above line</span>
+        </div>
         <label class="consent"><input id="signature-consent" type="checkbox" required /><span>I reviewed this agreement, selected my intended payment method and corresponding payment-security requirement, consent to conduct this transaction electronically, and intend my electronic signature to be legally binding.</span></label>
         <button class="sign-button" type="submit">Agree and Sign</button>
         <p class="form-message" id="signature-message" aria-live="polite"></p>
       </form>
     </section>
-    <section class="success-card" id="success-card" hidden>
-      <h1>Agreement Signed</h1><p>Your electronic signature and payment-method selection were recorded successfully.</p><p><strong>Evidence reference:</strong></p><code id="evidence-hash"></code><button type="button" id="print-agreement">Print or Save a Copy</button>
-    </section>
   </main>
-  <script src="/sign.js?v=20260726-3" defer></script>
-  <script src="/sign-review.js?v=20260727-1" defer></script>
+  <script src="/sign.js?v=20261129-ux2" defer></script>
+  <script src="/sign-review.js?v=20261129-ux2" defer></script>
 </body>
 </html>

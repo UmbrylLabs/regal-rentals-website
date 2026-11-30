@@ -125,6 +125,7 @@
       catalogQuoteTotal.textContent=hasItems?compact:'';
     }
     if(mobileQuoteBar)mobileQuoteBar.hidden=!hasItems;
+    if(typeof document!=='undefined'&&document.body)document.body.classList.toggle('has-mobile-quote',hasItems);
     if(mobileQuoteCount)mobileQuoteCount.textContent=distinct+' '+(distinct===1?'item':'items');
     if(mobileQuoteTotal){
       mobileQuoteTotal.hidden=!hasItems;
@@ -147,7 +148,7 @@
   const MAX_REQUEST_QTY=1000000;
   const qtyChoices=[1,2,4,6,8,10,20,50,100];
   const validQty=value=>Number.isSafeInteger(Number(value))&&Number(value)>=1&&Number(value)<=MAX_REQUEST_QTY;
-  const qtyOptions=value=>qtyChoices.map(q=>'<option value="'+q+'"'+(Number(value)===q?' selected':'')+'>'+q+'</option>').join('')+
+  const qtyOptions=value=>qtyChoices.map(q=>'<option value="'+q+'"'+(Number(value)===q?' selected':'')+'>Preset: '+q+'</option>').join('')+
     '<option value="custom"'+(qtyChoices.includes(Number(value))?'':' selected')+'>Custom…</option>';
 
   const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -294,8 +295,9 @@
       if(badge){badge.hidden=qty<=0;badge.textContent=qty>0?'✓ '+qty+' in quote':'';}
       const btn=card.querySelector('[data-product-add]');
       if(btn){
+        btn.classList.toggle('is-added',qty>0);
         btn.innerHTML=qty>0
-          ? 'In Quote ('+qty+') · Add more <span aria-hidden="true">+</span>'
+          ? '<span aria-hidden="true">+</span> Add More'
           : 'Add to Quote <span aria-hidden="true">→</span>';
       }
     });
@@ -303,11 +305,12 @@
       const active=!!chosenPackage && chosenPackage.id===card.dataset.cardPackageId;
       card.classList.toggle('is-in-quote',active);
       const badge=card.querySelector('[data-in-quote-badge]');
-      if(badge){badge.hidden=!active;badge.textContent=active?'✓ Selected bundle':'';}
+      if(badge){badge.hidden=!active;badge.textContent=active?'✓ In quote':'';}
       const btn=card.querySelector('[data-package-add]');
       if(btn){
+        btn.classList.toggle('is-added',active);
         btn.innerHTML=active
-          ? 'Bundle in Quote · Re-apply <span aria-hidden="true">✓</span>'
+          ? 'Selected · Re-apply <span aria-hidden="true">✓</span>'
           : 'Add Package to Quote <span aria-hidden="true">→</span>';
       }
     });
@@ -349,11 +352,10 @@
       const cat=productCategory(p);
       const hint=capacityHintFor(p);
       return '<article class="product-card'+(cat==='canopies'?' product-card--canopy':'')+'" data-category="'+esc(cat)+'" data-card-product-id="'+esc(p.id)+'">'+
-      '<span class="in-quote-badge" data-in-quote-badge hidden></span>'+
       '<div class="product-card__image"><img loading="lazy" src="'+
       esc(safePhoto(p.imageUrl,assetFor(p)))+'" alt="'+esc(p.name)+'" width="420" height="290"></div>'+
       '<div class="product-card__details">'+
-      (hint?'<span class="capacity-pill">'+esc(hint)+'</span>':'')+
+      '<div class="card-meta-row">'+(hint?'<span class="capacity-pill">'+esc(hint)+'</span>':'')+'<span class="in-quote-badge" data-in-quote-badge hidden></span></div>'+
       '<h3>'+esc(p.name)+'</h3><p>'+
       esc(p.description||'Ask us about this rental for your event.')+'</p>'+
       '<span class="availability-note">'+(p.priceCents===null?'Price on request':esc(money(p.priceCents)))+
@@ -380,11 +382,10 @@
         return Number(item.quantity)+' × '+(p?.name||'Equipment');
       });
       return '<article class="package-card" data-card-package-id="'+esc(pkg.id)+'">'+
-        '<span class="in-quote-badge" data-in-quote-badge hidden></span>'+
         '<div class="package-card__picture"><img loading="lazy" src="'+
         esc(safePhoto(pkg.imageUrl,packagePhotoFor(pkg,idx)))+'" alt="'+esc(pkg.name)+'" width="420" height="260"></div>'+
-        '<div class="package-card__body"><span class="package-card__label">'+
-        esc(pkg.priceCents===null?'PERSONALIZED QUOTE':money(pkg.priceCents))+'</span><h3>'+esc(pkg.name)+'</h3>'+
+        '<div class="package-card__body"><div class="card-meta-row"><span class="package-card__label">'+
+        esc(pkg.priceCents===null?'PERSONALIZED QUOTE':money(pkg.priceCents))+'</span><span class="in-quote-badge" data-in-quote-badge hidden></span></div><h3>'+esc(pkg.name)+'</h3>'+
         (pkg.description?'<p class="package-card__description">'+esc(pkg.description)+'</p>':'')+
         '<ul>'+lines.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+
         '<button type="button" class="package-to-quote" data-package-add="'+esc(pkg.id)+

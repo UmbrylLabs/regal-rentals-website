@@ -1,5 +1,5 @@
 (() => {
-  const state = { user: null, bookings: [], products: [], availability: new Map(), currentBooking: null, users: [] };
+  const state = { user: null, bookings: [], products: [], availability: new Map(), currentBooking: null, users: [], unreadInquiries: 0 };
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
   const loginView = $('#login-view');
@@ -19,6 +19,16 @@
   const escapeHtml = (value) => String(value ?? '')
     .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+
+  const extractPlannerUrl = (notes) => {
+    const match = String(notes || '').match(/https:\/\/[^\s"'<>]+\/planner#design=[A-Za-z0-9_-]+/);
+    if (!match) return '';
+    try {
+      const parsed = new URL(match[0]);
+      return parsed.protocol === 'https:' && parsed.pathname === '/planner' && parsed.hash.startsWith('#design=')
+        ? parsed.href : '';
+    } catch { return ''; }
+  };
 
   const api = async (path, options = {}) => {
     const response = await fetch(path, {
@@ -126,10 +136,23 @@
     const now = Math.floor(Date.now() / 1000);
     const active = state.bookings.filter((booking) => ['hold', 'confirmed', 'paid', 'ready', 'out', 'returned'].includes(booking.status));
     const upcoming = state.bookings.filter((booking) => Number(booking.event_end_at) >= now && !['completed', 'cancelled', 'expired'].includes(booking.status)).slice(0, 8);
-    const inquiries = state.bookings.filter((booking) => booking.status === 'inquiry').length;
+    const inquiries = state.bookings.filter((booking) => booking.status === 'inquiry').length + Number(state.unreadInquiries || 0);
     const onRent = state.bookings.filter((booking) => booking.status === 'out').length;
-    $('#stat-grid').innerHTML = [['Upcoming', upcoming.length], ['Active reservations', active.length], ['New inquiries', inquiries], ['Out on rental', onRent]]
-      .map(([label, value]) => `<div class="stat"><strong>${value}</strong><span>${escapeHtml(label)}</span></div>`).join('');
+    $('#stat-grid').innerHTML = [
+      ['Upcoming', upcoming.length, 'bookings'],
+      ['Active reservations', active.length, 'bookings'],
+      ['New inquiries', inquiries, 'website-inquiries'],
+      ['Out on rental', onRent, 'bookings']
+    ].map(([label, value, target]) => `<div class="stat stat--interactive" data-stat-panel="${escapeHtml(target)}" role="button" tabindex="0"><strong>${value}</strong><span>${escapeHtml(label)}</span></div>`).join('');
+    $$('[data-stat-panel]', $('#stat-grid')).forEach((card) => {
+      const go = () => {
+        const target = card.dataset.statPanel;
+        if (target === 'website-inquiries') document.querySelector('[data-panel="website-inquiries"]')?.click();
+        else openPanel(target);
+      };
+      card.addEventListener('click', go);
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
     const list = $('#upcoming-list');
     if (!upcoming.length) { list.innerHTML = '<p>No upcoming bookings yet.</p>'; return; }
     list.innerHTML = upcoming.map((booking) => `<div class="upcoming-row"><div><strong>${escapeHtml(booking.booking_number)} · ${escapeHtml(booking.customer_name)}</strong><p>${escapeHtml(formatDate(booking.event_start_at))} · ${escapeHtml(booking.event_city)}</p></div><button class="button button--quiet" type="button" data-view-booking="${escapeHtml(booking.id)}">Open</button></div>`).join('');
@@ -357,7 +380,7 @@
           websiteInquiryId: data.get('websiteInquiryId') || '',
           items, status, eventStartAt: windowData.eventStartAt, eventEndAt: windowData.eventEndAt,
           bufferBeforeMinutes: Number(data.get('bufferBefore')), bufferAfterMinutes: Number(data.get('bufferAfter')),
-          holdExpiresAt: status === 'hold' ? Math.floor(Date.now() / 1000) + 1800 : null,
+          holdExpiresAt: status === 'hold' ? Math.floor(Date.now() / 1000) + 86400 : null,
           serviceType: data.get('serviceType'), eventCity: data.get('eventCity'), eventAddress: data.get('eventAddress'), notes: data.get('notes')
         })
       });
@@ -390,7 +413,35 @@
   const renderBookingDetail = () => {
     const booking = state.currentBooking;
     const latestSigning = (booking.signingRequests || [])[0];
-    $('#booking-detail').innerHTML = `<div class="panel-heading"><div><p class="eyebrow">${escapeHtml(booking.booking_number)}</p><h2>${escapeHtml(booking.customer_name)}</h2></div><span class="status status--${escapeHtml(booking.status)}">${escapeHtml(booking.status)}</span></div><div class="booking-reference-tools"><p>Use <strong>${escapeHtml(booking.booking_number)}</strong> as the custom Invoice ID when creating a Square invoice manually. Square payment receipts keep their own payment IDs.</p><button class="button button--secondary" type="button" id="copy-booking-invoice-number">Copy Square Invoice ID</button></div><div class="booking-summary"><div class="card"><h3>Event</h3><p><strong>Starts:</strong> ${escapeHtml(formatDate(booking.event_start_at))}</p><p><strong>Ends:</strong> ${escapeHtml(formatDate(booking.event_end_at))}</p><p><strong>Inventory blocked:</strong> ${escapeHtml(formatDate(booking.block_start_at))} through ${escapeHtml(formatDate(booking.block_end_at))}</p><p><strong>Service:</strong> ${escapeHtml(booking.service_type)} · ${escapeHtml(booking.event_city)}</p></div><div class="card"><h3>Customer</h3><p>${escapeHtml(booking.customer_name)}</p><p>${escapeHtml(booking.customer_email)}</p><p>${escapeHtml(booking.customer_phone)}</p><p><strong>Known subtotal:</strong> ${escapeHtml(money(booking.subtotal_cents))}</p></div></div><div class="card" style="margin-top:20px"><h3>Rental items</h3><ul class="item-list">${booking.items.map((item) => `<li>${Number(item.quantity)} × ${escapeHtml(item.name)} — ${escapeHtml(money(item.unit_price_cents))}</li>`).join('')}</ul><div class="detail-actions"><label>Status<select id="detail-status">${['inquiry','quote','hold','confirmed','paid','ready','out','returned','completed','cancelled','expired'].map((status) => `<option value="${status}" ${booking.status === status ? 'selected' : ''}>${status}</option>`).join('')}</select></label><button class="button" id="save-booking-status" type="button">Save Status</button><button class="button button--secondary" id="create-signing-link" type="button">Create Signing Link</button></div><p class="message" id="detail-message"></p><div class="signing-link-box" id="signing-link-box" ${latestSigning ? '' : 'hidden'}>${latestSigning ? `Latest agreement: version ${Number(latestSigning.agreement_version)} · ${latestSigning.signed_at ? `signed ${escapeHtml(formatDate(latestSigning.signed_at))}` : `expires ${escapeHtml(formatDate(latestSigning.expires_at))}`}` : ''}</div></div>`;
+    const signedAgreement = (booking.signingRequests || []).find((r) => r.signed_at && !r.voided_at);
+    const isReserved = ['confirmed', 'paid', 'ready', 'out', 'returned', 'completed'].includes(booking.status);
+    const isHold = booking.status === 'hold';
+    const serviceLabel = booking.service_type === 'pickup' ? 'Customer pickup' : 'Delivery';
+    const venueDisplay = booking.event_address
+      ? `${booking.event_address}, ${booking.event_city}`
+      : `${booking.event_city} (street address not yet recorded)`;
+    const plannerUrl = extractPlannerUrl(booking.notes);
+
+    const agreementStepClass = signedAgreement ? 'checklist-step--done' : (latestSigning ? 'checklist-step--warn' : '');
+    const agreementStepText = signedAgreement
+      ? `Signed ${formatDate(signedAgreement.signed_at)}`
+      : (latestSigning ? `v${Number(latestSigning.agreement_version)} sent · awaiting signature` : 'Not sent yet');
+
+    const stockStepClass = isReserved ? 'checklist-step--done' : (isHold ? 'checklist-step--warn' : '');
+    const stockStepText = isReserved
+      ? `Inventory reserved (${booking.status})`
+      : (isHold ? `24h hold${booking.hold_expires_at ? ` until ${formatDate(booking.hold_expires_at)}` : ''}` : `Not blocking stock (${booking.status})`);
+
+    const fulfillmentDone = Boolean(booking.service_type === 'pickup' || booking.event_address);
+    const fulfillmentText = booking.service_type === 'pickup'
+      ? `Customer pickup · ${booking.event_city}`
+      : (booking.event_address ? `Delivery · ${booking.event_address}` : `Delivery · address needed (${booking.event_city})`);
+
+    const notesSection = booking.notes
+      ? `<div class="card booking-notes-card"><h3>Booking Notes &amp; Event Details</h3>${plannerUrl ? `<div class="planner-layout-callout"><div><strong>Interactive 3D Event Layout Attached</strong><span>Open the customer’s exact table, chair, and canopy plan in the 3D Studio.</span></div><a class="button button--secondary" href="${escapeHtml(plannerUrl)}" target="_blank" rel="noopener">Open 3D Layout ↗</a></div>` : ''}<pre class="booking-notes-body">${escapeHtml(booking.notes)}</pre></div>`
+      : '';
+
+    $('#booking-detail').innerHTML = `<div class="panel-heading"><div><p class="eyebrow">${escapeHtml(booking.booking_number)}</p><h2>${escapeHtml(booking.customer_name)}</h2></div><span class="status status--${escapeHtml(booking.status)}">${escapeHtml(booking.status)}</span></div><div class="booking-checklist" aria-label="Booking readiness"><div class="checklist-step ${agreementStepClass}"><span>1 · Rental Agreement</span><strong>${escapeHtml(agreementStepText)}</strong></div><div class="checklist-step ${stockStepClass}"><span>2 · Inventory Status</span><strong>${escapeHtml(stockStepText)}</strong></div><div class="checklist-step ${fulfillmentDone ? 'checklist-step--done' : 'checklist-step--warn'}"><span>3 · Fulfillment</span><strong>${escapeHtml(fulfillmentText)}</strong></div></div><div class="booking-reference-tools"><p>Use <strong>${escapeHtml(booking.booking_number)}</strong> as the custom Invoice ID when creating a Square invoice manually. Square payment receipts keep their own payment IDs.</p><button class="button button--secondary" type="button" id="copy-booking-invoice-number">Copy Square Invoice ID</button></div><div class="booking-summary"><div class="card"><h3>Event &amp; Venue</h3><p><strong>Starts:</strong> ${escapeHtml(formatDate(booking.event_start_at))}</p><p><strong>Ends:</strong> ${escapeHtml(formatDate(booking.event_end_at))}</p><p><strong>Inventory blocked:</strong> ${escapeHtml(formatDate(booking.block_start_at))} through ${escapeHtml(formatDate(booking.block_end_at))}</p>${isHold && booking.hold_expires_at ? `<p><strong>Hold expires:</strong> ${escapeHtml(formatDate(booking.hold_expires_at))}</p>` : ''}<p><strong>Service:</strong> ${escapeHtml(serviceLabel)}</p><p><strong>Venue / Address:</strong> ${escapeHtml(venueDisplay)}</p></div><div class="card"><h3>Customer</h3><p><strong>${escapeHtml(booking.customer_name)}</strong></p><p><a class="booking-contact-link" href="mailto:${encodeURIComponent(booking.customer_email || '')}">${escapeHtml(booking.customer_email)}</a></p><p><a class="booking-contact-link" href="tel:${encodeURIComponent(booking.customer_phone || '')}">${escapeHtml(booking.customer_phone)}</a></p><p><strong>Known subtotal:</strong> ${escapeHtml(money(booking.subtotal_cents))}</p></div></div>${notesSection}<div class="card" style="margin-top:20px"><h3>Rental items</h3><ul class="item-list">${booking.items.map((item) => `<li><strong>${Number(item.quantity)} × ${escapeHtml(item.name)}</strong> — <span>${item.unit_price_cents == null ? 'Pricing pending' : `${escapeHtml(money(item.unit_price_cents))} each · ${escapeHtml(money(Number(item.unit_price_cents) * Number(item.quantity)))}`}</span></li>`).join('')}</ul><div class="detail-actions"><label>Status<select id="detail-status">${['inquiry','quote','hold','confirmed','paid','ready','out','returned','completed','cancelled','expired'].map((status) => `<option value="${status}" ${booking.status === status ? 'selected' : ''}>${status}</option>`).join('')}</select></label><button class="button" id="save-booking-status" type="button">Save Status</button><button class="button button--secondary" id="create-signing-link" type="button">Create Signing Link</button></div><p class="message" id="detail-message"></p><div class="signing-link-box" id="signing-link-box" ${latestSigning ? '' : 'hidden'}>${latestSigning ? `Latest agreement: version ${Number(latestSigning.agreement_version)} · ${latestSigning.signed_at ? `signed ${escapeHtml(formatDate(latestSigning.signed_at))}` : `expires ${escapeHtml(formatDate(latestSigning.expires_at))}`}` : ''}</div></div>`;
     $('#copy-booking-invoice-number')?.addEventListener('click', async () => {
       const number = String(booking.booking_number || '');
       try {
@@ -409,7 +460,12 @@
     showMessage(message, 'Saving…');
     try {
       const booking = state.currentBooking;
-      const data = await api(`/api/admin/bookings/${encodeURIComponent(booking.id)}`, { method: 'PATCH', body: JSON.stringify({ status: $('#detail-status').value }) });
+      const nextStatus = $('#detail-status').value;
+      const payload = { status: nextStatus };
+      if (nextStatus === 'hold' && booking.status !== 'hold') {
+        payload.holdExpiresAt = Math.floor(Date.now() / 1000) + 86400;
+      }
+      const data = await api(`/api/admin/bookings/${encodeURIComponent(booking.id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
       state.currentBooking = data.booking;
       await loadBookings();
       renderBookingDetail();
@@ -422,11 +478,15 @@
     try {
       const booking = state.currentBooking;
       const data = await api(`/api/admin/bookings/${encodeURIComponent(booking.id)}/signing-link`, { method: 'POST', body: '{}' });
+      const url = data.signingRequest.signingUrl;
+      const mailSubject = encodeURIComponent(`Regal Rentals — Rental Agreement for ${booking.booking_number}`);
+      const mailBody = encodeURIComponent(`Hi ${booking.customer_name || 'there'},\n\nPlease review, select your payment method, and sign your Regal Rentals agreement (${booking.booking_number}) using this secure link:\n\n${url}\n\nThank you,\nRegal Rentals`);
+      const mailHref = `mailto:${encodeURIComponent(booking.customer_email || '')}?subject=${mailSubject}&body=${mailBody}`;
       const box = $('#signing-link-box');
       box.hidden = false;
-      box.innerHTML = `<strong>Signing link created</strong><p><a href="${escapeHtml(data.signingRequest.signingUrl)}" target="_blank" rel="noopener">${escapeHtml(data.signingRequest.signingUrl)}</a></p><button class="button button--quiet" id="copy-signing-link" type="button">Copy Link</button>`;
+      box.innerHTML = `<strong>Signing link created (v${Number(data.signingRequest.version || 1)})</strong><p><a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a></p><div class="link-actions"><button class="button button--secondary" id="copy-signing-link" type="button">Copy Link</button><a class="button" href="${escapeHtml(mailHref)}">Email Signing Link</a><a class="button button--quiet" href="${escapeHtml(url)}" target="_blank" rel="noopener">Preview ↗</a></div>`;
       $('#copy-signing-link').addEventListener('click', async () => {
-        await navigator.clipboard.writeText(data.signingRequest.signingUrl);
+        await navigator.clipboard.writeText(url);
         showMessage(message, 'Signing link copied.', 'success');
       });
       showMessage(message, 'Send this private link only to the customer.', 'success');
@@ -442,6 +502,11 @@
 
   window.addEventListener('regal:open-booking', (event) => {
     if (event.detail?.id) openBooking(event.detail.id);
+  });
+
+  window.addEventListener('regal:inquiries-updated', (event) => {
+    state.unreadInquiries = Number(event.detail?.newCount || 0);
+    if (state.user) renderOverview();
   });
 
   // Converting from Website Inquiries preserves the customer's RR reference.

@@ -3,14 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="darkreader-lock" />
   <title>Secure Payment | Regal Rentals</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" href="/assets/regal-compact-rr.svg?v=20261012" type="image/svg+xml" />
-  <link rel="stylesheet" href="/pay.css?v=20260728-1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Libre+Baskerville:wght@700&display=swap" />
+  <link rel="stylesheet" href="/pay.css?v=20261129-ux2" />
 </head>
 <body>
   <header class="payment-header">
-    <a class="payment-brand" href="/"><img src="/assets/regal-compact-rr.svg?v=20261012" alt="" /><span>Regal Rentals</span></a>
+    <div class="payment-header__inner">
+      <a class="payment-brand" href="/"><img src="/assets/regal-compact-rr.svg?v=20261012" alt="" /><span>Regal Rentals</span></a>
+      <span class="payment-header__trust">Square Encrypted</span>
+    </div>
   </header>
   <main class="payment-shell">
     <section class="payment-card" id="payment-loading">
@@ -43,7 +51,7 @@
         <h2>Pay by Card</h2>
         <p id="payment-method-note"></p>
         <form id="square-payment-form">
-          <label>Cardholder name<input id="cardholder-name" name="cardholderName" autocomplete="cc-name" maxlength="300" required /></label>
+          <label>Cardholder name<input id="cardholder-name" type="text" name="cardholderName" autocomplete="cc-name" maxlength="300" required /></label>
           <div class="card-field-label">Credit or debit card</div>
           <div id="square-card-container" class="square-card-container" aria-label="Secure card entry"></div>
           <label class="card-consent" id="card-consent-row" hidden>
@@ -61,10 +69,10 @@
       <p class="eyebrow">Payment received</p>
       <h1>Thank You</h1>
       <p id="payment-success-message"></p>
-      <div id="payment-success-details"></div>
+      <div id="payment-success-details" class="payment-success-details"></div>
       <a id="square-receipt-link" class="receipt-link" target="_blank" rel="noopener" hidden>View Square Receipt</a>
     </section>
   </main>
-  <script src="/pay.js?v=20260728-1" defer></script>
+  <script src="/pay.js?v=20261129-ux2" defer></script>
 </body>
 </html>
