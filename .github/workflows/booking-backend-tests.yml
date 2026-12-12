@@ -86,9 +86,11 @@ jobs:
         run: node tests/test_website_inquiries.mjs
       - name: Verify 3D planner and fallback contracts
         run: node tests/test_planner_3d.mjs
+      - name: Test social media and local-contact system
+        run: node tests/test_socials_and_contact.mjs
       - name: Check JavaScript syntax
         run: |
-          find functions admin -name '*.js' -print0 | xargs -0 -n1 node --check
+          find functions admin src -name '*.js' -print0 | xargs -0 -n1 node --check
           node --check rentals.js
           node --check sign.js
           node --check sign-review.js

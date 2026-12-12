@@ -9,7 +9,7 @@
   :root{--mobile-dock-height:93px}
   body{overscroll-behavior-y:contain}
   body.mobile-tools-open{overflow:hidden}
-  main{padding-bottom:calc(var(--mobile-dock-height) + 28px + env(safe-area-inset-bottom,0px))}
+  main{padding-bottom:24px}
   .canvas-wrap,#scene{
     min-height:320px!important;height:clamp(320px,43dvh,475px)!important;
     max-height:475px!important

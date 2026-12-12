@@ -14,10 +14,12 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/planner.css?v=20261129-ux1">
   <link rel="stylesheet" href="/planner-regal.css?v=20261129-ux1">
-  <link rel="stylesheet" href="/planner-mobile.css?v=20261129-ux1">
+  <link rel="stylesheet" href="/planner-mobile.css?v=20261212-1">
   <link rel="stylesheet" href="/planner-3d.css?v=20261129-ux1">
+  <link rel="stylesheet" href="/regal-socials.css?v=20261212-1">
   <script src="/planner.js?v=20261129-ux1" defer></script>
   <script src="/planner-3d.js?v=20261022-chair1-ux2" type="module"></script>
+  <script src="/src/socials-ui.js?v=20261212-1" type="module"></script>
   <title>3D Event Planner | Regal Rentals</title>
 </head>
 <body>
@@ -175,6 +177,25 @@
     <p class="planner-footnote">Layouts are illustrative and not a safety, permitting, fire-access or accessibility plan. Verify venue dimensions, exits, tent anchoring and required clearances before your event.</p>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   </main>
-  <footer><span>© Regal Rentals · Event Planner</span><a href="/">Browse rental equipment</a><a href="mailto:bookings@regal.rentals">Contact us</a></footer>
+  <footer class="site-footer">
+    <div class="site-wrap site-footer__top">
+      <div class="site-footer__brand-col">
+        <a class="site-brand site-brand--footer site-brand--footer-split" href="/" aria-label="Regal Rentals home"><img class="site-brand__shield" src="/assets/regal-shield-transparent-20261013.svg?v=gold-20261013" alt="" aria-hidden="true" width="1122" height="1402"><img class="site-brand__wordmark" src="/assets/regal-wordmark-footer-gold-20261013.svg" alt="Regal Rentals" width="2172" height="724"></a>
+        <p class="site-footer__tagline">Tables. Chairs. Canopies. Great events start here.</p>
+        <p class="site-footer__area" data-footer-service-area hidden></p>
+        <p class="site-footer__phone" data-footer-phone hidden></p>
+      </div>
+      <div class="site-footer__nav-col">
+        <nav class="site-footer__nav" aria-label="Footer navigation">
+          <a href="/planner" class="site-footer__planner" aria-current="page">✦ Event Planner</a>
+          <a href="/">Browse rental equipment</a>
+          <a href="/#quote">Contact us</a>
+        </nav>
+        <a class="site-footer__email" href="mailto:bookings@regal.rentals">bookings@regal.rentals</a>
+        <div class="site-footer__socials" data-footer-socials aria-label="Regal Rentals social media" hidden></div>
+      </div>
+    </div>
+    <div class="site-wrap site-footer__bottom"><span>© <span id="year">2026</span> Regal Rentals · Event Planner. All rights reserved.</span><span>Quotes and availability confirmed individually.</span></div>
+  </footer>
 </body>
 </html>
