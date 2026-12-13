@@ -23,7 +23,7 @@ assert.deepEqual(PLATFORM_KEYS, [
 ]);
 
 assert.equal(CONTACT_CONFIG.serviceArea, "Serving Cameron Park, El Dorado Hills & Folsom, CA");
-assert.equal(CONTACT_CONFIG.email, "info@regal.rentals");
+assert.equal(CONTACT_CONFIG.email, "bookings@regal.rentals");
 assert.equal(CONTACT_CONFIG.phoneDisplay, "(916) 287-0848");
 assert.equal(CONTACT_CONFIG.phoneRaw, "+19162870848");
 
@@ -43,7 +43,7 @@ assert.deepEqual(
   ["instagram", "facebook", "tiktok"]
 );
 assert.deepEqual(getCleanPhone(), { raw: "+19162870848", display: "(916) 287-0848" });
-assert.equal(getCleanEmail(), "info@regal.rentals");
+assert.equal(getCleanEmail(), "bookings@regal.rentals");
 assert.equal(getCleanPhone({ ...CONTACT_CONFIG, phoneRaw: "   " }), null);
 
 // 3. Adding URLs to Google Reviews, Nextdoor, and YouTube activates all 6 automatically
@@ -62,12 +62,16 @@ assert.equal(getActiveSocials(allSixConfig).length, 6);
 function makeMockRoot() {
   const footerArea = { hidden: true, innerHTML: "", textContent: "" };
   const footerPhone = { hidden: true, innerHTML: "", textContent: "" };
+  const footerEmailWrap = { hidden: false };
   const footerEmail = {
     hidden: false,
     href: "",
     textContent: "",
     setAttribute(k, v) {
       if (k === "href") this.href = v;
+    },
+    closest(sel) {
+      return sel === "[data-footer-email-wrap]" ? footerEmailWrap : null;
     }
   };
   const footerSocials = { hidden: true, innerHTML: "" };
@@ -88,6 +92,7 @@ function makeMockRoot() {
     nodes: {
       footerArea,
       footerPhone,
+      footerEmailWrap,
       footerEmail,
       footerSocials,
       quoteConnect,
@@ -119,8 +124,9 @@ assert.equal(mock.nodes.footerPhone.hidden, false);
 assert.match(mock.nodes.footerPhone.innerHTML, /Text or Call:/);
 assert.match(mock.nodes.footerPhone.innerHTML, /href="tel:\+19162870848"/);
 assert.match(mock.nodes.footerPhone.innerHTML, /\(916\) 287-0848/);
-assert.equal(mock.nodes.footerEmail.href, "mailto:info@regal.rentals");
-assert.equal(mock.nodes.footerEmail.textContent, "info@regal.rentals");
+assert.equal(mock.nodes.footerEmailWrap.hidden, false);
+assert.equal(mock.nodes.footerEmail.href, "mailto:bookings@regal.rentals");
+assert.equal(mock.nodes.footerEmail.textContent, "bookings@regal.rentals");
 assert.equal(mock.nodes.footerSocials.hidden, false);
 assert.match(mock.nodes.footerSocials.innerHTML, /target="_blank" rel="noopener noreferrer"/);
 assert.doesNotMatch(mock.nodes.footerSocials.innerHTML, /Google Reviews|Nextdoor|YouTube/);
@@ -132,7 +138,8 @@ assert.match(mock.nodes.quoteSocialsList.innerHTML, /<span>Facebook<\/span>/);
 assert.match(mock.nodes.quoteSocialsList.innerHTML, /<span>TikTok<\/span>/);
 assert.match(mock.nodes.quoteSocialsList.innerHTML, /target="_blank" rel="noopener noreferrer"/);
 assert.equal(mock.nodes.quoteDirectWrap.hidden, false);
-assert.match(mock.nodes.quoteDirectWrap.innerHTML, /href="mailto:info@regal\.rentals"/);
+assert.match(mock.nodes.quoteDirectWrap.innerHTML, /Quotes, availability &amp; bookings/);
+assert.match(mock.nodes.quoteDirectWrap.innerHTML, /href="mailto:bookings@regal\.rentals"/);
 assert.match(mock.nodes.quoteDirectWrap.innerHTML, /Prefer to text\?/);
 assert.match(mock.nodes.quoteDirectWrap.innerHTML, /href="sms:\+19162870848"/);
 
@@ -153,14 +160,16 @@ const emptySocialsConfig = {
 renderContactAndSocials(mock, emptySocialsConfig);
 assert.equal(mock.nodes.footerPhone.hidden, true);
 assert.equal(mock.nodes.footerEmail.hidden, true);
+assert.equal(mock.nodes.footerEmailWrap.hidden, true);
 assert.equal(mock.nodes.footerSocials.hidden, true);
 assert.equal(mock.nodes.quoteSocialsWrap.hidden, true);
 assert.equal(mock.nodes.quoteDirectWrap.hidden, true);
 assert.equal(mock.nodes.quoteConnect.hidden, true);
 
-// 5. Placement contract on index.html and planner.html (Footer + Quote left column ONLY)
+// 5. Placement & Email Separation Contract on index.html and planner.html
 const homeHtml = read("index.html");
 const plannerHtml = read("planner.html");
+const catalogJs = read("regal-catalog-v3.js");
 
 for (const [name, html] of [["index.html", homeHtml], ["planner.html", plannerHtml]]) {
   assert.match(html, /href="\/regal-contact\.css\?v=/, `${name} loads regal-contact.css`);
@@ -174,15 +183,46 @@ for (const [name, html] of [["index.html", homeHtml], ["planner.html", plannerHt
   assert.match(html, /Browse rental equipment/, `${name} footer keeps Browse rental equipment link`);
   assert.match(html, /Contact us/, `${name} footer keeps Contact us link`);
 
+  // Footer must cleanly keep ONLY bookings@regal.rentals with clear purpose label
+  const footerBlock = html.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)?.[0] || "";
+  assert.match(footerBlock, /Quotes, availability &amp; bookings:/, `${name} footer clearly states bookings@ purpose`);
+  assert.match(footerBlock, /mailto:bookings@regal\.rentals/, `${name} footer links to bookings@regal.rentals`);
+  assert.doesNotMatch(footerBlock, /info@regal\.rentals/i, `${name} footer must not contain info@regal.rentals`);
+
+  // Top header must not contain social icons or top announcement banners
+  const beforeHeader = html.split(/<header[\s>]/)[0] || "";
+  assert.doesNotMatch(beforeHeader, /New &amp; Growing|More Gear Coming Soon|announcement/i, `${name} must not have a top announcement banner`);
+
   const headerBlock = html.match(/<header[\s\S]*?<\/header>/)?.[0] || "";
   assert.doesNotMatch(
     headerBlock,
-    /facebook|tiktok|instagram|nextdoor|youtube|data-footer-socials|data-quote-socials/i,
-    `${name} top navigation bar must not contain social icons`
+    /facebook|tiktok|instagram|nextdoor|youtube|data-footer-socials|data-quote-socials|info@regal\.rentals/i,
+    `${name} top navigation bar must not contain social icons or info@regal.rentals`
   );
 }
+
+assert.doesNotMatch(plannerHtml, /info@regal\.rentals/i, "planner.html uses bookings@regal.rentals exclusively");
+assert.doesNotMatch(catalogJs, /info@regal\.rentals/i, "regal-catalog-v3.js uses bookings@regal.rentals fallback");
+assert.match(catalogJs, /bookings@regal\.rentals for quotes, availability, and bookings/);
+
+// 6. Combined "New & Growing + Item Ideas" callout contract directly below #equipment
+const equipmentEndIdx = homeHtml.indexOf("</section>", homeHtml.indexOf('id="equipment"'));
+const growingIdx = homeHtml.indexOf('class="growing-callout"');
+const studioIdx = homeHtml.indexOf('id="studio-showcase"');
+assert.ok(equipmentEndIdx > 0 && growingIdx > equipmentEndIdx && studioIdx > growingIdx, "growing-callout must appear directly below #equipment and before #studio-showcase");
+
+const growingSection = homeHtml.match(/<section class="growing-callout"[\s\S]*?<\/section>/)?.[0] || "";
+assert.match(growingSection, /New &amp; Growing — More Gear Coming Soon/);
+assert.match(
+  growingSection,
+  /Regal Rentals and our website are new and still in development as we expand our lineup—and we're officially open for bookings! Looking for something you don't see listed yet\? Send your ideas or suggested rental items to <a href="mailto:info@regal\.rentals\?subject=Rental%20Item%20Idea">info@regal\.rentals<\/a>\./
+);
+
+// Outside of .growing-callout, index.html must never mention info@regal.rentals
+const homeWithoutGrowing = homeHtml.replace(growingSection, "");
+assert.doesNotMatch(homeWithoutGrowing, /info@regal\.rentals/i, "index.html must use bookings@regal.rentals everywhere outside the item-ideas callout");
 
 assert.match(homeHtml, /id="quote-connect"/);
 assert.match(homeHtml, /Connect &amp; see our setups/);
 
-console.log("Central contact & socials config, 6 inline SVGs, empty-state hiding, and placement contracts passed.");
+console.log("Bookings primary email, New & Growing item-ideas callout, 6 inline SVGs, and placement contracts passed.");

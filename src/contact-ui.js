@@ -53,13 +53,16 @@ export function renderContactAndSocials(root = document, config = CONTACT_CONFIG
   });
 
   root.querySelectorAll("[data-footer-email]").forEach((node) => {
+    const wrap = node.closest("[data-footer-email-wrap]");
     if (email) {
       node.setAttribute("href", "mailto:" + email);
       node.textContent = email;
       node.hidden = false;
+      if (wrap) wrap.hidden = false;
     } else {
       node.textContent = "";
       node.hidden = true;
+      if (wrap) wrap.hidden = true;
     }
   });
 
@@ -119,7 +122,7 @@ export function renderContactAndSocials(root = document, config = CONTACT_CONFIG
       if (email) {
         lines.push(
           '<div class="quote-connect__direct-item">' +
-            "<span>Email us directly</span>" +
+            "<span>Quotes, availability &amp; bookings</span>" +
             '<a class="quote-connect__link" href="mailto:' +
             esc(email) +
             '">' +

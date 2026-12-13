@@ -20,7 +20,7 @@ export const PLATFORM_KEYS = [
 
 export const CONTACT_CONFIG = {
   serviceArea: "Serving Cameron Park, El Dorado Hills & Folsom, CA",
-  email: "info@regal.rentals",
+  email: "bookings@regal.rentals",
   phoneDisplay: "(916) 287-0848",
   phoneRaw: "+19162870848",
   socials: {
