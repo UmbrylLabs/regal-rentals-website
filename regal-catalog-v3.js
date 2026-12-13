@@ -579,7 +579,7 @@
       setStatus('Your quote request was received.');
       success.scrollIntoView({behavior:'smooth',block:'nearest'});
     }catch(err){
-      setStatus(String(err.message||'Request failed')+' Please try again or email bookings@regal.rentals.',true);
+      setStatus(String(err.message||'Request failed')+' Please try again or email bookings@regal.rentals for quotes, availability, and bookings.',true);
     }finally{
       submitButton.disabled=false;if(label)label.textContent=oldLabel;
     }

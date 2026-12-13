@@ -49,7 +49,9 @@
   <link rel="stylesheet" href="/regal-storefront-v2.css?v=20261129-ux1">
   <link rel="stylesheet" href="/regal-catalog-v3.css?v=20261129-ux2">
   <link rel="stylesheet" href="/regal-identity-v2.css?v=20261129-ux1">
-  <script src="/regal-catalog-v3.js?v=20261129-ux2" defer></script>
+  <link rel="stylesheet" href="/regal-contact.css?v=20261212-3">
+  <script src="/regal-catalog-v3.js?v=20261212-3" defer></script>
+  <script src="/src/contact-ui.js?v=20261212-3" type="module"></script>
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to content</a>
@@ -195,6 +197,23 @@
     </div>
   </section>
 
+  <!-- Combined "New & Growing + Item Ideas" Callout Below Rentals Section -->
+  <section class="growing-callout" aria-labelledby="growing-callout-title">
+    <div class="site-wrap">
+      <div class="growing-card">
+        <span class="growing-card__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3m-2.6-6.4-2.1 2.1M8.7 15.3l-2.1 2.1m0-10.8 2.1 2.1m6.6 6.6 2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>
+        </span>
+        <div class="growing-card__body">
+          <span class="growing-card__eyebrow">Officially Open for Bookings · Expanding Lineup</span>
+          <h2 id="growing-callout-title">New &amp; Growing — More Gear Coming Soon</h2>
+          <p>Regal Rentals and our website are new and still in development as we expand our lineup—and we're officially open for bookings! Looking for something you don't see listed yet? Send your ideas or suggested rental items to <a href="mailto:info@regal.rentals?subject=Rental%20Item%20Idea">info@regal.rentals</a>.</p>
+        </div>
+        <a class="growing-card__cta" href="mailto:info@regal.rentals?subject=Rental%20Item%20Idea">Suggest an Item <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </section>
+
   <!-- Interactive 3D Design Studio Spotlight -->
   <section class="studio-spotlight" id="studio-showcase" aria-labelledby="studio-spotlight-title">
     <div class="site-wrap">
@@ -241,7 +260,15 @@
           <li>✓ Adjust quantities anytime before booking</li>
           <li>✓ Clean, inspected event-ready equipment</li>
         </ul>
-        <div class="quote__email"><span>Prefer email?</span><a href="mailto:bookings@regal.rentals">bookings@regal.rentals ↗</a></div>
+        <div class="quote-connect" id="quote-connect">
+          <div class="quote-connect__socials" data-quote-socials-wrap hidden>
+            <span class="quote-connect__heading">Connect &amp; see our setups</span>
+            <div class="quote-connect__pills" data-quote-socials-list></div>
+          </div>
+          <div class="quote-connect__direct" data-quote-direct-wrap>
+            <div class="quote-connect__direct-item"><span>Quotes, availability &amp; bookings</span><a class="quote-connect__link" href="mailto:bookings@regal.rentals">bookings@regal.rentals <span aria-hidden="true">↗</span></a></div>
+          </div>
+        </div>
         <p class="quote__disclaimer">Sending an inquiry doesn't reserve equipment. We confirm all bookings personally.</p>
       </div>
       <div class="quote-form-card">
@@ -293,11 +320,20 @@
 <a class="mobile-quote-bar" id="mobile-quote-bar" href="#quote" hidden aria-label="Review items in your quote"><span>Review your quote <strong id="mobile-quote-count">0 items</strong></span><span id="mobile-quote-total" class="mobile-quote-bar__total" hidden></span><span aria-hidden="true">→</span></a>
 <footer class="site-footer">
   <div class="site-wrap site-footer__top">
-    <a class="site-brand site-brand--footer site-brand--footer-split" href="#top" aria-label="Regal Rentals home"><img class="site-brand__shield" src="/assets/regal-shield-transparent-20261013.svg?v=gold-20261013" alt="" aria-hidden="true" width="1122" height="1402"><img class="site-brand__wordmark" src="/assets/regal-wordmark-footer-gold-20261013.svg" alt="Regal Rentals" width="2172" height="724"></a>
-    <p>Tables. Chairs. Canopies.<br>Great events start here.</p>
-    <div class="site-footer__links">
-      <a href="/planner" class="site-footer__planner">✦ 3D Event Planner</a>
-      <a class="site-footer__email" href="mailto:bookings@regal.rentals">bookings@regal.rentals</a>
+    <div class="site-footer__brand-col">
+      <a class="site-brand site-brand--footer site-brand--footer-split" href="#top" aria-label="Regal Rentals home"><img class="site-brand__shield" src="/assets/regal-shield-transparent-20261013.svg?v=gold-20261013" alt="" aria-hidden="true" width="1122" height="1402"><img class="site-brand__wordmark" src="/assets/regal-wordmark-footer-gold-20261013.svg" alt="Regal Rentals" width="2172" height="724"></a>
+      <p class="site-footer__tagline">Tables. Chairs. Canopies. Great events start here.</p>
+      <p class="site-footer__area" data-footer-service-area hidden></p>
+      <p class="site-footer__phone" data-footer-phone hidden></p>
+    </div>
+    <div class="site-footer__nav-col">
+      <nav class="site-footer__nav" aria-label="Footer navigation">
+        <a href="/planner" class="site-footer__planner">✦ 3D Event Planner</a>
+        <a href="#equipment">Browse rental equipment</a>
+        <a href="#quote">Contact us</a>
+      </nav>
+      <p class="site-footer__email-line" data-footer-email-wrap><span class="site-footer__email-label">Quotes, availability &amp; bookings:</span> <a class="site-footer__email" data-footer-email href="mailto:bookings@regal.rentals">bookings@regal.rentals</a></p>
+      <div class="site-footer__socials" data-footer-socials aria-label="Regal Rentals social media" hidden></div>
     </div>
   </div>
   <div class="site-wrap site-footer__bottom"><span>© <span id="year">2026</span> Regal Rentals. All rights reserved.</span><span>Quotes and availability confirmed individually.</span></div>
