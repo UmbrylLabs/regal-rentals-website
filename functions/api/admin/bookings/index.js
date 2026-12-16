@@ -39,7 +39,9 @@ export async function onRequestGet(context) {
        LEFT JOIN booking_items bi ON bi.booking_id = b.id
        ${where}
        GROUP BY b.id
-       ORDER BY b.event_start_at ASC
+       ORDER BY
+         CASE WHEN b.status IN ('completed', 'cancelled', 'expired') THEN 1 ELSE 0 END ASC,
+         CASE WHEN b.status IN ('completed', 'cancelled', 'expired') THEN -b.event_start_at ELSE b.event_start_at END ASC
        LIMIT ${limit}`
     ).bind(...params).all();
 

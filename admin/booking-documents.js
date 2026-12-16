@@ -62,24 +62,32 @@
       return '<p class="booking-documents-empty">No agreements have been created for this booking.</p>';
     }
 
+    const now = Math.floor(Date.now() / 1000);
     return agreements.map((agreement) => {
       const version = Number(agreement.agreement_version);
       const signed = Boolean(agreement.signed_at);
       const voided = Boolean(agreement.voided_at);
+      const expired = !signed && !voided && Number(agreement.expires_at) <= now;
       const status = voided
         ? `Voided ${formatDate(agreement.voided_at)}`
         : signed
           ? `Signed ${formatDate(agreement.signed_at)}`
-          : `Awaiting signature · expires ${formatDate(agreement.expires_at)}`;
+          : expired
+            ? `Expired ${formatDate(agreement.expires_at)}`
+            : `Awaiting signature · expires ${formatDate(agreement.expires_at)}`;
       const label = signed ? 'View Signed Agreement' : 'View Agreement Draft';
       const href = `/api/admin/bookings/${encodeURIComponent(state.booking.id)}/agreements/${version}`;
+      const canVoid = !signed && !voided && !expired;
       return `<article class="booking-document-row">
-        <div class="booking-document-icon" aria-hidden="true">${signed ? '✓' : '✎'}</div>
+        <div class="booking-document-icon" aria-hidden="true">${signed ? '✓' : (voided || expired ? '×' : '✎')}</div>
         <div class="booking-document-copy">
           <strong>Rental Agreement · Version ${version}</strong>
           <span>${escapeHtml(status)}</span>
         </div>
-        <a class="button button--secondary" href="${escapeHtml(href)}" target="_blank" rel="noopener">${label}</a>
+        <div class="booking-document-actions">
+          <a class="button button--secondary" href="${escapeHtml(href)}" target="_blank" rel="noopener">${label}</a>
+          ${canVoid ? `<button class="button button--quiet" type="button" data-void-agreement-version="${version}">Void Link</button>` : ''}
+        </div>
       </article>`;
     }).join('');
   };
@@ -118,9 +126,38 @@
     }).join('');
   };
 
+  const voidAgreement = async (version, button) => {
+    if (!state.booking || !version) return;
+    if (!confirm(`Void Agreement Version ${version}? The customer will no longer be able to sign using that link.`)) return;
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Voiding…';
+    }
+    try {
+      const response = await previousFetch(`/api/admin/bookings/${encodeURIComponent(state.booking.id)}/agreements/${encodeURIComponent(version)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data?.error?.message || 'Could not void the agreement link.');
+      window.dispatchEvent(new CustomEvent('regal:open-booking', { detail: { id: state.booking.id } }));
+    } catch (error) {
+      alert(error.message);
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Void Link';
+      }
+    }
+  };
+
   const renderAgreements = () => {
     const target = document.getElementById('booking-agreement-list');
-    if (target) target.innerHTML = agreementsMarkup();
+    if (!target) return;
+    target.innerHTML = agreementsMarkup();
+    target.querySelectorAll('[data-void-agreement-version]').forEach((button) => {
+      button.addEventListener('click', () => voidAgreement(button.dataset.voidAgreementVersion, button));
+    });
   };
 
   const renderFiles = () => {

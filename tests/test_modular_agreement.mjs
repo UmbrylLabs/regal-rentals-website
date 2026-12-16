@@ -39,7 +39,7 @@ assert.doesNotMatch(html, /data-agreement-module="photo"/);
 assert.doesNotMatch(html, /data-agreement-module="av"/);
 assert.doesNotMatch(html, /data-agreement-module="connectivity"/);
 assert.match(html, /Security deposit — designated by Regal Rentals \(\$150\.00\)/);
-assert.match(html, /does not authorize bounce houses or other inflatables/i);
+assert.match(html, /does not cover or authorize any unrented equipment/i);
 assert.match(html, /Release of Liability for Ordinary Negligence/i);
 
 const audioGuestbookModules = determineAgreementModules([
