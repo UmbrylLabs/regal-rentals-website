@@ -6,6 +6,7 @@ import {
 } from './http.js';
 import { regalReference } from './reference.js';
 import { ensureInquiryTables } from './inquiries.js';
+import { describeAgreementScope } from './agreement-v23.js';
 
 const VALID_STATUSES = new Set([
   'inquiry', 'quote', 'hold', 'confirmed', 'paid', 'ready',
@@ -21,6 +22,20 @@ export function validateEpochWindow(startAt, endAt) {
   }
   if (start < now - 3600) throw new Error('EVENT_IN_PAST');
   if (end - start > 60 * 60 * 24 * 7) throw new Error('EVENT_WINDOW_TOO_LONG');
+  return { start, end };
+}
+
+export function validateExistingBookingWindow(startAt, endAt, { windowEdited = false, activating = false } = {}) {
+  const start = Number(startAt);
+  const end = Number(endAt);
+  const now = Math.floor(Date.now() / 1000);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || end <= start) {
+    throw new Error('INVALID_TIME_WINDOW');
+  }
+  if (windowEdited) {
+    if (end - start > 60 * 60 * 24 * 30) throw new Error('EVENT_WINDOW_TOO_LONG');
+    if (activating && end < now - 3600) throw new Error('EVENT_IN_PAST');
+  }
   return { start, end };
 }
 
@@ -315,19 +330,40 @@ export async function bookingDetail(db, id) {
   ).bind(id).first();
   if (!booking) return null;
 
-  const items = await db.prepare(
-    `SELECT
-       bi.product_id,
-       bi.quantity,
-       bi.unit_price_cents,
-       p.name,
-       p.sku,
-       p.quantity_owned
-     FROM booking_items bi
-     JOIN products p ON p.id = bi.product_id
-     WHERE bi.booking_id = ?1
-     ORDER BY p.name`
-  ).bind(id).all();
+  let itemsResult;
+  try {
+    itemsResult = await db.prepare(
+      `SELECT
+         bi.product_id,
+         bi.quantity,
+         bi.unit_price_cents,
+         p.name,
+         p.sku,
+         p.category,
+         p.style,
+         p.description,
+         p.quantity_owned
+       FROM booking_items bi
+       JOIN products p ON p.id = bi.product_id
+       WHERE bi.booking_id = ?1
+       ORDER BY p.name`
+    ).bind(id).all();
+  } catch {
+    itemsResult = await db.prepare(
+      `SELECT
+         bi.product_id,
+         bi.quantity,
+         bi.unit_price_cents,
+         p.name,
+         p.sku,
+         p.category,
+         p.quantity_owned
+       FROM booking_items bi
+       JOIN products p ON p.id = bi.product_id
+       WHERE bi.booking_id = ?1
+       ORDER BY p.name`
+    ).bind(id).all();
+  }
 
   const signing = await db.prepare(
     `SELECT agreement_version, signer_name, signer_email, expires_at, viewed_at, signed_at, voided_at
@@ -336,9 +372,11 @@ export async function bookingDetail(db, id) {
      ORDER BY agreement_version DESC`
   ).bind(id).all();
 
+  const loadedItems = itemsResult.results || [];
   return {
     ...booking,
-    items: items.results || [],
+    items: loadedItems,
+    waiverSections: describeAgreementScope(loadedItems),
     signingRequests: signing.results || []
   };
 }

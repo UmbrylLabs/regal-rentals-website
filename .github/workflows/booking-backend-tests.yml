@@ -88,6 +88,8 @@ jobs:
         run: node tests/test_planner_3d.mjs
       - name: Test central contact and social media system
         run: node tests/test_contact_and_socials.mjs
+      - name: Test past-booking admin updates and item-only liability waivers
+        run: node tests/test_admin_booking_patch_and_waiver.mjs
       - name: Check JavaScript syntax
         run: |
           find functions admin src -name '*.js' -print0 | xargs -0 -n1 node --check

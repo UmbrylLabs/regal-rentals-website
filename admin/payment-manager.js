@@ -33,11 +33,12 @@
       if (response.ok && bookingEndpoint.test(url.pathname) && ['GET', 'PATCH'].includes(method)) {
         response.clone().json().then((data) => {
           if (!data.booking) return;
-          const changed = state.booking?.id !== data.booking.id;
+          const isDifferentBooking = state.booking?.id !== data.booking.id;
+          const changed = isDifferentBooking || method === 'PATCH';
           state.booking = data.booking;
           if (changed) {
             state.data = null;
-            state.lastPaymentLink = '';
+            if (isDifferentBooking) state.lastPaymentLink = '';
           }
           queueMicrotask(() => ensurePaymentSection(changed));
         }).catch(() => {});
@@ -270,4 +271,21 @@
       showMessage(error.message, 'error');
     }
   };
+
+  const initialize = () => {
+    const detail = document.getElementById('booking-detail');
+    if (detail && typeof MutationObserver !== 'undefined') {
+      new MutationObserver(() => {
+        if (state.booking && !document.getElementById('booking-payment-manager')) {
+          ensurePaymentSection(false);
+        }
+      }).observe(detail, { childList: true, subtree: false });
+    }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initialize, { once: true });
+  } else {
+    initialize();
+  }
 })();

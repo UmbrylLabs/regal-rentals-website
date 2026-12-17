@@ -121,6 +121,46 @@ export function safeErrorResponse(error) {
   }
   if (message === 'UNAUTHORIZED') return fail('Sign in required.', 401, message);
   if (message === 'FORBIDDEN') return fail('You do not have permission.', 403, message);
+  if (message === 'BOOKING_NOT_FOUND') return fail('Booking not found.', 404, message);
+  if (message === 'BOOKING_NOT_SIGNABLE') {
+    return fail('Reactivate this booking from cancelled or expired before creating a new signing link.', 409, message);
+  }
+  if (message === 'EVENT_IN_PAST') {
+    return fail('Event start time cannot be in the past for a new reservation. Adjust the rental date and time.', 400, message);
+  }
+  if (message === 'INVALID_TIME_WINDOW') {
+    return fail('Choose a valid rental start and end time (the end time must be after the start time).', 400, message);
+  }
+  if (message === 'EVENT_WINDOW_TOO_LONG') {
+    return fail('Rental window exceeds the maximum allowed duration.', 400, message);
+  }
+  if (message === 'INVALID_ITEMS') {
+    return fail('Select at least one valid rental item and quantity.', 400, message);
+  }
+  if (message === 'INVALID_STATUS') {
+    return fail('Choose a valid booking status.', 400, message);
+  }
+  if (message === 'INVALID_BUFFER') {
+    return fail('Enter a valid preparation and return buffer.', 400, message);
+  }
+  if (message === 'INVALID_SERVICE_TYPE') {
+    return fail('Choose delivery or customer pickup.', 400, message);
+  }
+  if (message === 'INVALID_EVENT_CITY') {
+    return fail('Enter the event city.', 400, message);
+  }
+  if (message === 'INVALID_CUSTOMER_NAME') {
+    return fail('Enter the customer name (at least 2 characters).', 400, message);
+  }
+  if (message === 'INVALID_CUSTOMER_EMAIL') {
+    return fail('Enter a valid customer email address.', 400, message);
+  }
+  if (message === 'INVALID_CUSTOMER_PHONE') {
+    return fail('Enter a valid customer phone number (at least 7 characters).', 400, message);
+  }
+  if (message === 'INVALID_SIGNER') {
+    return fail('A valid customer name and email address are required to create a signing link.', 400, message);
+  }
   console.error(error);
   return fail('The server could not complete the request.', 500, 'SERVER_ERROR');
 }

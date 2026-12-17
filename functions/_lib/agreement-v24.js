@@ -1,4 +1,4 @@
-import { buildModularAgreementHtml, determineAgreementModules } from './agreement-v23.js';
+import { buildModularAgreementHtml, describeAgreementScope, determineAgreementModules } from './agreement-v23.js';
 import { cleanText, normalizeEmail, sha256 } from './http.js';
 
 const AGREEMENT_VERSION = '2.5';
@@ -83,6 +83,8 @@ async function loadBooking(db, bookingId) {
 export async function createCustomerChoiceSigningRequest(env, bookingId, user, input = {}) {
   const booking = await loadBooking(env.DB, bookingId);
   if (!booking) throw new Error('BOOKING_NOT_FOUND');
+  if (['cancelled', 'expired'].includes(booking.status)) throw new Error('BOOKING_NOT_SIGNABLE');
+  if (!Array.isArray(booking.items) || booking.items.length === 0) throw new Error('INVALID_ITEMS');
 
   const latest = await env.DB.prepare(
     'SELECT COALESCE(MAX(agreement_version), 0) AS version FROM signing_requests WHERE booking_id = ?1'
@@ -103,22 +105,29 @@ export async function createCustomerChoiceSigningRequest(env, bookingId, user, i
     Math.max(60 * 60, Number(input.expiresInSeconds || 60 * 60 * 24 * 7))
   );
 
-  await env.DB.prepare(
-    `INSERT INTO signing_requests (
-       token_hash, booking_id, signer_name, signer_email, agreement_version,
-       agreement_html, agreement_sha256, expires_at, created_by, created_at
-     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`
-  ).bind(
-    tokenHash, booking.id, signerName, signerEmail, version,
-    agreementHtml, agreementSha256, expiresAt, user.id, now
-  ).run();
+  await env.DB.batch([
+    env.DB.prepare(
+      'UPDATE signing_requests SET voided_at = ?1 WHERE booking_id = ?2 AND signed_at IS NULL AND voided_at IS NULL'
+    ).bind(now, booking.id),
+    env.DB.prepare(
+      `INSERT INTO signing_requests (
+         token_hash, booking_id, signer_name, signer_email, agreement_version,
+         agreement_html, agreement_sha256, expires_at, created_by, created_at
+       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`
+    ).bind(
+      tokenHash, booking.id, signerName, signerEmail, version,
+      agreementHtml, agreementSha256, expiresAt, user.id, now
+    )
+  ]);
 
   const deposit = calculateSecurityDeposit(booking);
+  const waiverSections = describeAgreementScope(booking.items);
   return {
     token,
     expiresAt,
     version,
     modules: determineAgreementModules(booking.items),
+    waiverSections,
     securityDepositCents: deposit.amountCents,
     requiresManualReview: deposit.requiresManualReview,
     signingUrl: `${input.origin || ''}/sign.html?token=${encodeURIComponent(token)}`

@@ -2,9 +2,10 @@ import {
   bookingDetail,
   isBlockingStatus,
   loadProducts,
+  normalizeCustomer,
   normalizeItems,
   normalizeStatus,
-  validateEpochWindow
+  validateExistingBookingWindow
 } from '../../../_lib/booking.js';
 import { protectMutation, requireAdmin } from '../../../_lib/auth.js';
 import { cleanText, json, randomId, readJson, safeErrorResponse } from '../../../_lib/http.js';
@@ -34,31 +35,55 @@ export async function onRequestPatch(context) {
     }
 
     const body = await readJson(context.request);
-    const status = normalizeStatus(body.status ?? existing.status);
-    const { start: eventStart, end: eventEnd } = validateEpochWindow(
-      body.eventStartAt ?? existing.event_start_at,
-      body.eventEndAt ?? existing.event_end_at
-    );
-    const beforeMinutes = Math.min(1440, Math.max(
-      0,
-      Number(body.bufferBeforeMinutes ?? Math.round((existing.event_start_at - existing.block_start_at) / 60))
-    ));
-    const afterMinutes = Math.min(1440, Math.max(
-      0,
-      Number(body.bufferAfterMinutes ?? Math.round((existing.block_end_at - existing.event_end_at) / 60))
-    ));
-    if (!Number.isFinite(beforeMinutes) || !Number.isFinite(afterMinutes)) {
-      return json({ ok: false, error: { code: 'INVALID_BUFFER', message: 'Enter a valid inventory buffer.' } }, 400);
-    }
-    const blockStart = eventStart - Math.round(beforeMinutes * 60);
-    const blockEnd = eventEnd + Math.round(afterMinutes * 60);
     const now = Math.floor(Date.now() / 1000);
+    const status = normalizeStatus(body.status ?? existing.status);
     const requestedHoldExpiry = Number(body.holdExpiresAt || existing.hold_expires_at || 0);
     const holdExpiresAt = status === 'hold'
       ? Math.max(requestedHoldExpiry, now + HOLD_SECONDS)
       : null;
 
-    const items = body.items ? normalizeItems(body.items) : existing.items.map((item) => ({
+    const existingBlocksInventory = isBlockingStatus(
+      existing.status,
+      existing.hold_expires_at,
+      now
+    );
+    const nextBlocksInventory = isBlockingStatus(
+      status,
+      holdExpiresAt,
+      now
+    );
+
+    const datesEdited = body.eventStartAt !== undefined || body.eventEndAt !== undefined;
+    const buffersEdited = body.bufferBeforeMinutes !== undefined || body.bufferAfterMinutes !== undefined;
+    const { start: eventStart, end: eventEnd } = validateExistingBookingWindow(
+      body.eventStartAt ?? existing.event_start_at,
+      body.eventEndAt ?? existing.event_end_at,
+      {
+        windowEdited: datesEdited,
+        activating: nextBlocksInventory && !existingBlocksInventory
+      }
+    );
+
+    let blockStart = Number(existing.block_start_at);
+    let blockEnd = Number(existing.block_end_at);
+    if (datesEdited || buffersEdited) {
+      const beforeMinutes = Math.min(1440, Math.max(
+        0,
+        Number(body.bufferBeforeMinutes ?? Math.round((existing.event_start_at - existing.block_start_at) / 60))
+      ));
+      const afterMinutes = Math.min(1440, Math.max(
+        0,
+        Number(body.bufferAfterMinutes ?? Math.round((existing.block_end_at - existing.event_end_at) / 60))
+      ));
+      if (!Number.isFinite(beforeMinutes) || !Number.isFinite(afterMinutes)) {
+        return json({ ok: false, error: { code: 'INVALID_BUFFER', message: 'Enter a valid inventory buffer.' } }, 400);
+      }
+      blockStart = eventStart - Math.round(beforeMinutes * 60);
+      blockEnd = eventEnd + Math.round(afterMinutes * 60);
+    }
+
+    const hasItemsPayload = body.items !== undefined;
+    const items = hasItemsPayload ? normalizeItems(body.items) : existing.items.map((item) => ({
       productId: item.product_id,
       quantity: Number(item.quantity)
     }));
@@ -67,31 +92,32 @@ export async function onRequestPatch(context) {
       .sort((left, right) => left.productId.localeCompare(right.productId));
     const normalizedRequestedItems = [...items]
       .sort((left, right) => left.productId.localeCompare(right.productId));
-    const itemsChanged = JSON.stringify(normalizedExistingItems) !== JSON.stringify(normalizedRequestedItems);
+    const itemsChanged = hasItemsPayload
+      && JSON.stringify(normalizedExistingItems) !== JSON.stringify(normalizedRequestedItems);
     const windowChanged = eventStart !== Number(existing.event_start_at)
       || eventEnd !== Number(existing.event_end_at)
       || blockStart !== Number(existing.block_start_at)
       || blockEnd !== Number(existing.block_end_at);
-    const existingBlocksInventory = isBlockingStatus(
-      existing.status,
-      existing.hold_expires_at
-    );
 
     if (existingBlocksInventory && (itemsChanged || windowChanged)) {
       return json({
         ok: false,
         error: {
           code: 'RELEASE_BEFORE_EDIT',
-          message: 'Cancel or expire this reservation before changing its dates or rental items, then reactivate it after reviewing availability.'
+          message: 'Set status to Quote or Cancelled first before changing rental dates or item quantities on an active reservation, then save and reactivate.'
         }
       }, 409);
     }
 
-    const productMap = await loadProducts(context.env.DB, items);
-    let subtotal = 0;
-    for (const item of items) {
-      const price = productMap.get(item.productId).price_cents;
-      if (price != null) subtotal += Number(price) * item.quantity;
+    let productMap = null;
+    let subtotal = Number(existing.subtotal_cents || 0);
+    if (itemsChanged) {
+      productMap = await loadProducts(context.env.DB, items);
+      subtotal = 0;
+      for (const item of items) {
+        const price = productMap.get(item.productId).price_cents;
+        if (price != null) subtotal += Number(price) * item.quantity;
+      }
     }
 
     const serviceType = body.serviceType ?? existing.service_type;
@@ -102,6 +128,14 @@ export async function onRequestPatch(context) {
     if (!eventCity) {
       return json({ ok: false, error: { code: 'INVALID_EVENT_CITY', message: 'Enter the event city.' } }, 400);
     }
+
+    const customerUpdate = body.customer
+      ? normalizeCustomer({
+          name: body.customer.name ?? existing.customer_name,
+          email: body.customer.email ?? existing.customer_email,
+          phone: body.customer.phone ?? existing.customer_phone
+        })
+      : null;
 
     const updateStatement = context.env.DB.prepare(
       `UPDATE bookings SET
@@ -137,9 +171,25 @@ export async function onRequestPatch(context) {
     );
 
     const statements = [];
-    if (existingBlocksInventory) {
-      statements.push(updateStatement);
-    } else {
+
+    if (customerUpdate) {
+      statements.push(
+        context.env.DB.prepare(
+          `UPDATE customers
+           SET name = ?1, email = ?2, phone = ?3, city = ?4, updated_at = ?5
+           WHERE id = ?6`
+        ).bind(
+          customerUpdate.name,
+          customerUpdate.email,
+          customerUpdate.phone,
+          eventCity,
+          now,
+          existing.customer_id
+        )
+      );
+    }
+
+    if (itemsChanged && productMap) {
       statements.push(
         context.env.DB.prepare('DELETE FROM booking_items WHERE booking_id = ?1').bind(existing.id)
       );
@@ -153,7 +203,38 @@ export async function onRequestPatch(context) {
           ).bind(existing.id, item.productId, item.quantity, product.price_cents)
         );
       }
-      statements.push(updateStatement);
+    }
+
+    statements.push(updateStatement);
+
+    if (status !== existing.status) {
+      statements.push(
+        context.env.DB.prepare(
+          `INSERT INTO booking_status_history (
+            id, booking_id, old_status, new_status, changed_by, note, created_at
+          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`
+        ).bind(
+          randomId(),
+          existing.id,
+          existing.status,
+          status,
+          user.id,
+          cleanText(body.statusNote, 300) || `Status updated from ${existing.status} to ${status}`,
+          now
+        )
+      );
+
+      if (['cancelled', 'expired'].includes(status)) {
+        statements.push(
+          context.env.DB.prepare(
+            `UPDATE signing_requests
+             SET voided_at = ?1
+             WHERE booking_id = ?2
+               AND signed_at IS NULL
+               AND voided_at IS NULL`
+          ).bind(now, existing.id)
+        );
+      }
     }
 
     statements.push(
@@ -165,12 +246,37 @@ export async function onRequestPatch(context) {
         randomId(),
         user.id,
         existing.id,
-        JSON.stringify({ status, eventStart, eventEnd, blockStart, blockEnd, holdExpiresAt, items }),
+        JSON.stringify({
+          oldStatus: existing.status,
+          status,
+          eventStart,
+          eventEnd,
+          blockStart,
+          blockEnd,
+          holdExpiresAt,
+          itemsChanged,
+          customerUpdated: Boolean(customerUpdate),
+          items
+        }),
         now
       )
     );
 
     await context.env.DB.batch(statements);
+
+    // Best-effort close any open online payment links when cancelling or expiring a booking.
+    if (status !== existing.status && ['cancelled', 'expired'].includes(status)) {
+      try {
+        await context.env.DB.prepare(
+          `UPDATE payment_requests
+           SET status = 'cancelled', updated_at = ?1
+           WHERE booking_id = ?2 AND status IN ('open', 'failed')`
+        ).bind(now, existing.id).run();
+      } catch {
+        // Ignore if payment_requests migration is not yet present.
+      }
+    }
+
     const booking = await bookingDetail(context.env.DB, existing.id);
     return json({ ok: true, booking });
   } catch (error) {
@@ -222,18 +328,34 @@ export async function onRequestDelete(context) {
          (SELECT COUNT(*)
           FROM booking_status_history
           WHERE booking_id = ?1
-            AND new_status IN ('confirmed', 'paid', 'ready', 'out', 'returned', 'completed')) AS protected_status_count,
+            AND new_status IN ('paid', 'ready', 'out', 'returned', 'completed')) AS protected_status_count,
          (SELECT COUNT(*)
           FROM bookings
           WHERE customer_id = ?2 AND id <> ?1) AS other_booking_count`
     ).bind(booking.id, booking.customer_id).first();
 
-    if (Number(protection?.signed_count || 0) > 0 || Number(protection?.protected_status_count || 0) > 0) {
+    let paidCount = 0;
+    try {
+      const paymentsRow = await context.env.DB.prepare(
+        `SELECT COUNT(*) AS count
+         FROM booking_payments
+         WHERE booking_id = ?1 AND status IN ('completed', 'partially_refunded', 'refunded')`
+      ).bind(booking.id).first();
+      paidCount = Number(paymentsRow?.count || 0);
+    } catch {
+      // Ignore if booking_payments table is not present.
+    }
+
+    if (
+      Number(protection?.signed_count || 0) > 0
+      || Number(protection?.protected_status_count || 0) > 0
+      || paidCount > 0
+    ) {
       return json({
         ok: false,
         error: {
           code: 'BOOKING_RECORD_PROTECTED',
-          message: 'This booking has a signature or real rental history and must be retained as a business record.'
+          message: 'This booking has a signed agreement, recorded payment, or fulfilled rental history and must be retained as a business record.'
         }
       }, 409);
     }

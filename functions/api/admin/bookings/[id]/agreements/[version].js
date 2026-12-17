@@ -1,5 +1,5 @@
-import { requireAdmin } from '../../../../../_lib/auth.js';
-import { safeErrorResponse } from '../../../../../_lib/http.js';
+import { protectMutation, requireAdmin } from '../../../../../_lib/auth.js';
+import { json, randomId, safeErrorResponse } from '../../../../../_lib/http.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -87,6 +87,7 @@ export async function onRequestGet(context) {
   <meta name="darkreader-lock" />
   <title>${escapeHtml(row.booking_number)} Agreement v${version}</title>
   <meta name="robots" content="noindex, nofollow" />
+  <script src="/admin/agreement-print.js" defer></script>
   <style>
     :root{color-scheme:only light;--purple:#26063f;--gold:#c9982e;--cream:#fffaf0;--line:#e8dac0;--ink:#24192c;--muted:#6f6377;--ok:#1f7a49;--danger:#a32727}
     *{box-sizing:border-box}[hidden]{display:none!important}
@@ -161,7 +162,7 @@ export async function onRequestGet(context) {
       <div class="toolbar__top"><strong>${escapeHtml(row.booking_number)} · Agreement version ${version}</strong><span class="status-pill ${badgeClass}">${badgeLabel}</span></div>
       <span class="toolbar__sub">${escapeHtml(statusText)}</span>
     </div>
-    <button type="button" onclick="window.print()">Print / Save PDF</button>
+    <button type="button" id="print-agreement-btn">Print / Save PDF</button>
   </header>
   <main class="page">
     ${row.agreement_html}
@@ -177,9 +178,56 @@ export async function onRequestGet(context) {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
       }
     });
+  } catch (error) {
+    return safeErrorResponse(error);
+  }
+}
+
+export async function onRequestDelete(context) {
+  try {
+    protectMutation(context.request);
+    const user = await requireAdmin(context.env, context.request);
+    const version = Number(context.params.version);
+    if (!Number.isInteger(version) || version < 1) {
+      return json({ ok: false, error: { code: 'NOT_FOUND', message: 'Agreement not found.' } }, 404);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const result = await context.env.DB.prepare(
+      `UPDATE signing_requests
+       SET voided_at = ?1
+       WHERE booking_id = ?2
+         AND agreement_version = ?3
+         AND signed_at IS NULL
+         AND voided_at IS NULL`
+    ).bind(now, context.params.id, version).run();
+
+    if (!Number(result?.meta?.changes || 0)) {
+      return json({
+        ok: false,
+        error: {
+          code: 'AGREEMENT_NOT_VOIDABLE',
+          message: 'Only unsigned, active agreement links can be voided.'
+        }
+      }, 409);
+    }
+
+    await context.env.DB.prepare(
+      `INSERT INTO audit_log (
+         id, actor_user_id, action, entity_type, entity_id, metadata_json, created_at
+       ) VALUES (?1, ?2, 'agreement.void', 'booking', ?3, ?4, ?5)`
+    ).bind(
+      randomId(),
+      user.id,
+      context.params.id,
+      JSON.stringify({ agreementVersion: version }),
+      now
+    ).run();
+
+    return json({ ok: true, voidedAt: now, version });
   } catch (error) {
     return safeErrorResponse(error);
   }
