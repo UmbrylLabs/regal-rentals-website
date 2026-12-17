@@ -54,6 +54,7 @@ export async function onRequestPatch(context) {
     );
 
     const datesEdited = body.eventStartAt !== undefined || body.eventEndAt !== undefined;
+    const buffersEdited = body.bufferBeforeMinutes !== undefined || body.bufferAfterMinutes !== undefined;
     const { start: eventStart, end: eventEnd } = validateExistingBookingWindow(
       body.eventStartAt ?? existing.event_start_at,
       body.eventEndAt ?? existing.event_end_at,
@@ -63,19 +64,23 @@ export async function onRequestPatch(context) {
       }
     );
 
-    const beforeMinutes = Math.min(1440, Math.max(
-      0,
-      Number(body.bufferBeforeMinutes ?? Math.round((existing.event_start_at - existing.block_start_at) / 60))
-    ));
-    const afterMinutes = Math.min(1440, Math.max(
-      0,
-      Number(body.bufferAfterMinutes ?? Math.round((existing.block_end_at - existing.event_end_at) / 60))
-    ));
-    if (!Number.isFinite(beforeMinutes) || !Number.isFinite(afterMinutes)) {
-      return json({ ok: false, error: { code: 'INVALID_BUFFER', message: 'Enter a valid inventory buffer.' } }, 400);
+    let blockStart = Number(existing.block_start_at);
+    let blockEnd = Number(existing.block_end_at);
+    if (datesEdited || buffersEdited) {
+      const beforeMinutes = Math.min(1440, Math.max(
+        0,
+        Number(body.bufferBeforeMinutes ?? Math.round((existing.event_start_at - existing.block_start_at) / 60))
+      ));
+      const afterMinutes = Math.min(1440, Math.max(
+        0,
+        Number(body.bufferAfterMinutes ?? Math.round((existing.block_end_at - existing.event_end_at) / 60))
+      ));
+      if (!Number.isFinite(beforeMinutes) || !Number.isFinite(afterMinutes)) {
+        return json({ ok: false, error: { code: 'INVALID_BUFFER', message: 'Enter a valid inventory buffer.' } }, 400);
+      }
+      blockStart = eventStart - Math.round(beforeMinutes * 60);
+      blockEnd = eventEnd + Math.round(afterMinutes * 60);
     }
-    const blockStart = eventStart - Math.round(beforeMinutes * 60);
-    const blockEnd = eventEnd + Math.round(afterMinutes * 60);
 
     const hasItemsPayload = body.items !== undefined;
     const items = hasItemsPayload ? normalizeItems(body.items) : existing.items.map((item) => ({
