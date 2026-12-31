@@ -18,6 +18,11 @@ on:
       - "pay.html"
       - "pay.css"
       - "pay.js"
+      - "planner.html"
+      - "planner.js"
+      - "planner-3d.js"
+      - "planner-regal.css"
+      - "regal-catalog-v3.js"
       - "_headers"
       - "package.json"
       - ".github/workflows/booking-backend-tests.yml"
@@ -86,6 +91,8 @@ jobs:
         run: node tests/test_website_inquiries.mjs
       - name: Verify 3D planner and fallback contracts
         run: node tests/test_planner_3d.mjs
+      - name: Test 60-inch Lifetime Commercial round table 3D model and quote flow
+        run: node tests/test_lifetime_round_table.mjs
       - name: Test central contact and social media system
         run: node tests/test_contact_and_socials.mjs
       - name: Test past-booking admin updates and item-only liability waivers
@@ -97,6 +104,8 @@ jobs:
           node --check sign.js
           node --check sign-review.js
           node --check pay.js
+          node --check planner.js
+          node --check planner-3d.js
           node --check launch-home.js
           node --check regal-home-20261009.js
           node --check regal-storefront-v2.js

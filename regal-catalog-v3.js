@@ -96,8 +96,20 @@
     if(catalogStatus)catalogStatus.textContent=shown+' '+(shown===1?'option':'options')+' to explore';
   }
   // Prices come from the published storefront. Quote-priced items remain unpriced here.
+  const PLANNER_VIRTUAL_ITEMS=new Map([
+    ['lifetime-round-60',{
+      id:'lifetime-round-60',
+      name:'60" Round Table (Lifetime Commercial)',
+      style:'round-table',
+      category:'Tables & Chairs',
+      priceCents:null,
+      quoteSpec:'60" / 5ft round · Seats up to 8 · White granite',
+      virtualPlannerItem:true
+    }]
+  ]);
+  const resolveCartProduct=id=>products.find(p=>p.id===id)||PLANNER_VIRTUAL_ITEMS.get(id)||null;
   function getCartSummary(){
-    const selected=[...cart].map(([id,quantity])=>({product:products.find(p=>p.id===id),id,quantity}))
+    const selected=[...cart].map(([id,quantity])=>({product:resolveCartProduct(id),id,quantity}))
       .filter(x=>x.product);
     let subtotalCents=0,pricedItems=0,customItems=0;
     for(const {product,quantity} of selected){
@@ -320,17 +332,19 @@
     const summary=getCartSummary();
     updateQuoteShortcuts(summary);
     syncCardBadges();
-    cartNode.innerHTML=summary.selected.length?summary.selected.map(({id,product,quantity})=>
-      '<div class="quote-line" data-cart-id="'+esc(id)+'"><div class="quote-line__title"><strong>'+
-      esc(product.name)+'</strong><span>'+esc(product.priceCents===null?'Custom quote':money(product.priceCents)+' each')+
+    cartNode.innerHTML=summary.selected.length?summary.selected.map(({id,product,quantity})=>{
+      const priceLabel=product.priceCents===null?'Custom quote':money(product.priceCents)+' each';
+      const subLabel=product.quoteSpec?product.quoteSpec+' · '+priceLabel:priceLabel;
+      return '<div class="quote-line" data-cart-id="'+esc(id)+'"><div class="quote-line__title"><strong>'+
+      esc(product.name)+'</strong><span>'+esc(subLabel)+
       '</span></div><div class="quote-line__actions"><label>Qty <input aria-label="Quantity for '+
       esc(product.name)+'" type="number" min="1" step="1" inputmode="numeric" value="'+
       quantity+'" data-cart-qty="'+esc(id)+'"></label><button type="button" data-cart-remove="'+
-      esc(id)+'" aria-label="Remove '+esc(product.name)+'">Remove</button></div></div>'
-    ).join(''):'<p>Select items or a package above to get started.</p>';
+      esc(id)+'" aria-label="Remove '+esc(product.name)+'">Remove</button></div></div>';
+    }).join(''):'<p>Select items or a package above to get started.</p>';
   }
   function addItem(id,quantity=1) {
-    const product=products.find(p=>p.id===id);
+    const product=resolveCartProduct(id);
     if(!product)return;
     const next=(cart.get(id)||0)+quantity;
     if(!validQty(next))return;
@@ -412,17 +426,29 @@
           const transfer=JSON.parse(sessionStorage.getItem('regal-planner-quote-v1')||'null');
           if(transfer?.v===1&&Array.isArray(transfer.items)){
             cart.clear();chosenPackage=null;
+            const specSummaryLines=[];
             for(const line of transfer.items){
-              const product=products.find(p=>p.id===line.productId);
+              let product=products.find(p=>p.id===line.productId);
+              if(!product&&line.productId==='lifetime-round-60'){
+                product=products.find(p=>/60.*round.*lifetime|lifetime.*round/i.test(String(p.name||'')))
+                  ||PLANNER_VIRTUAL_ITEMS.get('lifetime-round-60');
+              }
               const q=Number(line.quantity);
-              if(product&&validQty(q))cart.set(product.id,q);
+              if(product&&validQty(q)){
+                cart.set(product.id,q);
+                if(line.quoteMeta?.size){
+                  const metaParts=[line.quoteMeta.size,line.quoteMeta.seatsUpTo?'seats up to '+line.quoteMeta.seatsUpTo:'',line.quoteMeta.finish||''].filter(Boolean);
+                  specSummaryLines.push(q+' × '+(product.name||line.name||'Equipment')+' ('+metaParts.join(', ')+')');
+                }
+              }
             }
             if(cart.size){
               const details=form.elements.namedItem('details');
               const link=String(transfer.layoutUrl||'');
               const validLink=link.startsWith(location.origin+'/planner#design=') && link.length<2220;
+              const specBlock=specSummaryLines.length?'\nTable specs: '+specSummaryLines.join('; ')+'.':'';
               const description='3D event layout: '+(validLink?link:'See customer-exported layout file (link too large to include).')+
-                '\nPlanned lawn: '+Number(transfer.width||0)+' × '+Number(transfer.length||0)+' ft. Chairs: '+Number(transfer.seats||0)+'.';
+                '\nPlanned lawn: '+Number(transfer.width||0)+' × '+Number(transfer.length||0)+' ft. Chairs: '+Number(transfer.seats||0)+'.'+specBlock;
               if(details&&description.length<=2500)details.value=description;
               renderCart();
               setStatus('Your 3D layout items were added. Enter your event details to send this quote request.');
@@ -491,7 +517,7 @@
   });
   cartNode?.addEventListener('input',event=>{
     const input=event.target.closest('[data-cart-qty]');if(!input)return;
-    const p=products.find(x=>x.id===input.dataset.cartQty);
+    const p=resolveCartProduct(input.dataset.cartQty);
     if(!p)return;
     const n=Number(input.value);
     if(!validQty(n))return;
@@ -499,7 +525,7 @@
   });
   cartNode?.addEventListener('change',event=>{
     const input=event.target.closest('[data-cart-qty]');if(!input)return;
-    const p=products.find(x=>x.id===input.dataset.cartQty);if(!p)return;
+    const p=resolveCartProduct(input.dataset.cartQty);if(!p)return;
     const n=validQty(input.value)?Number(input.value):(cart.get(p.id)||1);
     cart.set(p.id,n);renderCart();
   });
