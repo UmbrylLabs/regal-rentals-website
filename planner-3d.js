@@ -2,6 +2,18 @@
    The original 2D canvas remains the fallback for unsupported/offline browsers. */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js';
 
+const M_TO_FT = 1 / 0.3048; // Exact SI conversion: 1.524 m = 5.000 ft (60 in)
+
+export const LIFETIME_ROUND_60_METRICS = Object.freeze({
+  diameterMeters: 1.524,
+  heightMeters: 0.74,
+  topThicknessMeters: 0.055,
+  diameterFeet: 1.524 * M_TO_FT,
+  heightFeet: 0.74 * M_TO_FT,
+  topThicknessFeet: 0.055 * M_TO_FT,
+  clearanceRadiusFeet: 5.0 // 10 ft (3.048 m) total 8-seat dining + pull-out zone
+});
+
 const canvas = document.getElementById('scene-3d');
 if (canvas) {
   try {
@@ -56,6 +68,83 @@ if (canvas) {
       return tex;
     };
 
+    // Procedural "White Granite" blow-molded HDPE texture + micro-pebble bump map.
+    // Off-white / warm stone-gray base with multi-scale mineral flecks and matte HDPE roughness.
+    const makeWhiteGraniteTextures = () => {
+      const size = 256;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = size; colorCanvas.height = size;
+      const cg = colorCanvas.getContext('2d');
+      cg.fillStyle = '#ece9e1';
+      cg.fillRect(0, 0, size, size);
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size; bumpCanvas.height = size;
+      const bg = bumpCanvas.getContext('2d');
+      bg.fillStyle = '#808080';
+      bg.fillRect(0, 0, size, size);
+
+      const fract = (n) => n - Math.floor(n);
+      const hash = (i, seed) => fract(Math.sin(i * 127.1 + seed * 311.7) * 43758.5453123);
+
+      // Soft stone mottling so large surfaces never look like flat uniform plastic
+      for (let i = 0; i < 240; i++) {
+        const x = hash(i, 1.1) * size;
+        const y = hash(i, 2.3) * size;
+        const r = 6 + hash(i, 3.7) * 18;
+        cg.fillStyle = i % 2 === 0 ? 'rgba(246, 244, 238, 0.17)' : 'rgba(220, 216, 207, 0.16)';
+        for (const ox of [-size, 0, size]) {
+          for (const oy of [-size, 0, size]) {
+            if (x + ox + r < 0 || x + ox - r > size || y + oy + r < 0 || y + oy - r > size) continue;
+            cg.beginPath();
+            cg.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+            cg.fill();
+          }
+        }
+      }
+
+      // Medium warm-gray mineral flecks + HDPE pebble grain
+      for (let i = 0; i < 3600; i++) {
+        const x = Math.floor(hash(i, 5.1) * size);
+        const y = Math.floor(hash(i, 7.9) * size);
+        const w = hash(i, 9.3) > 0.72 ? 2 : 1;
+        const h = hash(i, 11.7) > 0.76 ? 2 : 1;
+        const tone = i % 3;
+        cg.fillStyle = tone === 0
+          ? 'rgba(156, 152, 145, 0.32)'
+          : tone === 1
+            ? 'rgba(182, 178, 170, 0.28)'
+            : 'rgba(252, 250, 245, 0.36)';
+        cg.fillRect(x, y, w, h);
+        bg.fillStyle = i % 2 === 0 ? 'rgba(205,205,205,0.22)' : 'rgba(92,92,92,0.22)';
+        bg.fillRect(x, y, w, h);
+      }
+
+      // Sparse dark charcoal granite pinpoint speckles characteristic of Lifetime White Granite
+      for (let i = 0; i < 1150; i++) {
+        const x = Math.floor(hash(i, 13.7) * size);
+        const y = Math.floor(hash(i, 17.3) * size);
+        const alpha = (0.28 + hash(i, 19.9) * 0.24).toFixed(2);
+        cg.fillStyle = i % 4 === 0
+          ? `rgba(68, 72, 78, ${alpha})`
+          : `rgba(104, 106, 110, ${alpha})`;
+        cg.fillRect(x, y, 1, 1);
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.RepeatWrapping;
+      map.anisotropy = 4;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = THREE.RepeatWrapping;
+      bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.anisotropy = 2;
+
+      return { map, bumpMap };
+    };
+
     const makeContactShadowTexture = () => {
       const c = document.createElement('canvas');
       c.width = 128; c.height = 128;
@@ -99,6 +188,21 @@ if (canvas) {
     const darkMetal = material(0x7c8382, 0.44, 0.52);
     const goldTrim = material(0xcba35c, 0.42, 0.38);
     const stoneCurb = material(0xeee5d3, 0.86, 0.02);
+
+    // Lifetime Commercial materials (shared across all instances to keep draw calls & VRAM minimal)
+    const graniteTextures = makeWhiteGraniteTextures();
+    const whiteGraniteHdpe = new THREE.MeshStandardMaterial({
+      map: graniteTextures.map,
+      bumpMap: graniteTextures.bumpMap,
+      bumpScale: 0.0038,
+      color: 0xf6f4ef,
+      roughness: 0.81,
+      metalness: 0.02
+    });
+    const gunmetalSteel = material(0x3b3f45, 0.48, 0.20);
+    const blackPolymerCap = material(0x16181c, 0.92, 0.04);
+    const badgePlateTrim = material(0xa8aeb6, 0.36, 0.28);
+
     const turfTexture = makeTurfTexture();
     const turf = new THREE.MeshStandardMaterial({map: turfTexture, roughness: 0.93, metalness: 0});
     const outerTurf = material(0x6f915b, 0.95);
@@ -184,6 +288,377 @@ if (canvas) {
       group.add(tube);
       return tube;
     }
+
+    // Lightweight static BufferGeometry merger so complex steel undercarriages
+    // collapse into 1 shared draw call per material across all table instances.
+    function mergeStaticParts(parts) {
+      const nonIndexed = parts.map(({ geo, matrix }) => {
+        const g = geo.index ? geo.toNonIndexed() : geo.clone();
+        g.applyMatrix4(matrix);
+        g.deleteAttribute('uv');
+        return g;
+      });
+      let totalVerts = 0;
+      for (const g of nonIndexed) totalVerts += g.getAttribute('position').count;
+      const positions = new Float32Array(totalVerts * 3);
+      const normals = new Float32Array(totalVerts * 3);
+      let offset = 0;
+      for (const g of nonIndexed) {
+        const pos = g.getAttribute('position').array;
+        const nrm = g.getAttribute('normal').array;
+        positions.set(pos, offset);
+        normals.set(nrm, offset);
+        offset += pos.length;
+        g.dispose();
+      }
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      return merged;
+    }
+
+    function tubeMatrix(a, b, sx = 1, sz = 1) {
+      const va = new THREE.Vector3(a[0], a[1], a[2]);
+      const vb = new THREE.Vector3(b[0], b[1], b[2]);
+      const delta = vb.clone().sub(va);
+      const len = Math.max(0.0001, delta.length());
+      const mid = va.add(vb).multiplyScalar(0.5);
+      const quat = new THREE.Quaternion().setFromUnitVectors(chairUnitUp, delta.multiplyScalar(1 / len));
+      return new THREE.Matrix4().compose(mid, quat, new THREE.Vector3(sx, len, sz));
+    }
+
+    function posMatrix(x, y, z, rx = 0, ry = 0, rz = 0) {
+      const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+      return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), quat, new THREE.Vector3(1, 1, 1));
+    }
+
+    // Build revolved blow-molded HDPE tabletop with beveled/chamfered upper rim,
+    // subtle underside ergonomic scallop cutouts, recessed cavity, outward winding, and planar UVs.
+    function buildLifetimeTopGeometry(scale = 1) {
+      const s = M_TO_FT * scale;
+      const R = 0.762 * s;          // Exact 1.524 m (60 in) diameter -> 0.762 m radius
+      const topY = 0.740 * s;       // Exact 0.74 m (~29.1 in) height
+      const thick = 0.055 * s;      // Exact 0.055 m (55 mm) rim thickness
+      const botY = topY - thick;    // 0.685 m underside lip baseline
+      const cavY = topY - 0.026 * s;// 0.714 m recessed blow-molded underside cavity ceiling
+
+      const segs = 64;
+      // Profile entries: [radius, y, uvMode, nr, ny]
+      // uvMode 0 = planar top projection (prevents radial speckle pinching), 1 = side cylindrical wrap
+      // Explicit analytical normals (nr along radial outward, ny along Y) guarantee flat top normals (0,1,0)
+      // with zero radial triangle-strip shading artifacts and crisp specular bevel catchlights.
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      let ringCount = 0;
+
+      for (let i = 0; i <= segs; i++) {
+        const uFrac = i / segs;
+        const theta = uFrac * Math.PI * 2;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+
+        // Subtle underside ergonomic hand-grip scallop cutouts around the lower apron lip,
+        // masked flat near +Z (theta = 0) so the front rectangular Lifetime badge sits flush.
+        const frontMask = Math.min(1, Math.pow(Math.sin(theta * 0.5), 2) * 3.2);
+        const wave = Math.pow(Math.max(0, Math.cos(theta * 6 - Math.PI)), 2.4);
+        const scallopLift = 0.0085 * s * wave * frontMask;
+
+        const profile = [
+          // Flat tabletop disk (exact +Y normal across entire surface)
+          [0.000, topY, 0, 0.00, 1.00],
+          [R * 0.56, topY, 0, 0.00, 1.00],
+          [R - 0.015 * s, topY, 0, 0.00, 1.00],
+          // Smooth two-stage chamfered upper rim bevel
+          [R - 0.015 * s, topY, 0, 0.34, 0.94],
+          [R - 0.0048 * s, topY - 0.0042 * s, 0, 0.68, 0.73],
+          [R, topY - 0.0125 * s, 1, 0.94, 0.34],
+          // Outer vertical HDPE rim wall
+          [R, topY - 0.0125 * s, 1, 1.00, 0.00],
+          [R, botY + 0.0075 * s + scallopLift * 0.55, 1, 1.00, 0.00],
+          // Lower rim chamfer into underside lip
+          [R - 0.006 * s, botY + scallopLift, 1, 0.62, -0.78],
+          // Underside blow-molded perimeter lip
+          [R - 0.006 * s, botY + scallopLift, 0, 0.00, -1.00],
+          [R - 0.042 * s, botY + scallopLift, 0, 0.00, -1.00],
+          // Inner lip return wall up to recessed cavity ceiling
+          [R - 0.042 * s, botY + scallopLift, 0, -0.92, -0.39],
+          [R - 0.054 * s, cavY, 0, -0.92, -0.39],
+          // Recessed underside cavity ceiling (-Y normal)
+          [R - 0.054 * s, cavY, 0, 0.00, -1.00],
+          [0.000, cavY, 0, 0.00, -1.00]
+        ];
+        ringCount = profile.length;
+
+        for (let j = 0; j < ringCount; j++) {
+          const [rad, py, mode, nr, ny] = profile[j];
+          const px = rad * sinT;
+          const pz = rad * cosT;
+          positions.push(px, py, pz);
+          const nLen = Math.hypot(nr, ny) || 1;
+          normals.push((nr / nLen) * sinT, ny / nLen, (nr / nLen) * cosT);
+          if (mode === 0) {
+            uvs.push(0.5 + (px / (R * 2)) * 1.45, 0.5 + (pz / (R * 2)) * 1.45);
+          } else {
+            uvs.push(uFrac * 4.5, (py - botY) / (R * 2) * 1.45);
+          }
+        }
+      }
+
+      const indices = [];
+      for (let i = 0; i < segs; i++) {
+        const aBase = i * ringCount;
+        const bBase = (i + 1) * ringCount;
+        for (let j = 0; j < ringCount - 1; j++) {
+          const a0 = aBase + j;
+          const a1 = aBase + j + 1;
+          const b0 = bBase + j;
+          const b1 = bBase + j + 1;
+          // Outward CCW winding (+Y on top disk, +R on outer wall, -Y on underside)
+          indices.push(a0, a1, b0);
+          indices.push(b0, a1, b1);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      return geo;
+    }
+
+    const lifetimeMolds = new Map();
+    function getLifetimeRound60Geometries(w) {
+      const key = w.toFixed(3);
+      if (lifetimeMolds.has(key)) return lifetimeMolds.get(key);
+
+      const scale = w / (1.524 * M_TO_FT);
+      const s = M_TO_FT * scale;
+      const topGeo = buildLifetimeTopGeometry(scale);
+
+      const steelParts = [];
+      const polymerParts = [];
+
+      const unitCyl14 = new THREE.CylinderGeometry(1, 1, 1, 14);
+      const unitCyl12 = new THREE.CylinderGeometry(1, 1, 1, 12);
+
+      // 1. Recessed under-table steel mounting rails & central hub collar (#3b3f45), seated flush into cavY (0.714 m)
+      const railGeo = new THREE.BoxGeometry(0.026 * s, 0.024 * s, 1.00 * s);
+      for (const sx of [-1, 1]) {
+        steelParts.push({ geo: railGeo, matrix: posMatrix(sx * 0.295 * s, 0.706 * s, 0) });
+      }
+      const crossRailGeo = new THREE.BoxGeometry(0.63 * s, 0.022 * s, 0.026 * s);
+      for (const sz of [-1, 1]) {
+        steelParts.push({ geo: crossRailGeo, matrix: posMatrix(0, 0.706 * s, sz * 0.435 * s) });
+      }
+
+      // Center hub disk + pivot axle where the 4 angled support braces meet
+      const hubDiskGeo = new THREE.CylinderGeometry(0.064 * s, 0.068 * s, 0.026 * s, 20);
+      steelParts.push({ geo: hubDiskGeo, matrix: posMatrix(0, 0.702 * s, 0) });
+      steelParts.push({
+        geo: unitCyl12,
+        matrix: tubeMatrix([-0.115 * s, 0.692 * s, 0], [0.115 * s, 0.692 * s, 0], 0.0115 * s, 0.0115 * s)
+      });
+
+      // Under-rim folding hinge brackets + outer rim retention clips
+      const hingeBracketGeo = new THREE.BoxGeometry(0.046 * s, 0.036 * s, 0.056 * s);
+      const rimClipGeo = new THREE.BoxGeometry(0.038 * s, 0.022 * s, 0.052 * s);
+      const footPadGeo = new THREE.CylinderGeometry(0.0205 * s, 0.0225 * s, 0.016 * s, 14);
+
+      for (const sz of [-1, 1]) {
+        // Horizontal lower stabilizer crossbar & upper brace yoke bar per folding leg pair
+        steelParts.push({
+          geo: unitCyl12,
+          matrix: tubeMatrix([-0.358 * s, 0.145 * s, sz * 0.506 * s], [0.358 * s, 0.145 * s, sz * 0.506 * s], 0.0125 * s, 0.0125 * s)
+        });
+        steelParts.push({
+          geo: unitCyl12,
+          matrix: tubeMatrix([-0.194 * s, 0.508 * s, sz * 0.268 * s], [0.194 * s, 0.508 * s, sz * 0.268 * s], 0.0095 * s, 0.0095 * s)
+        });
+
+        for (const sx of [-1, 1]) {
+          const topPt = [sx * 0.295 * s, 0.694 * s, sz * 0.435 * s];
+          const anklePt = [sx * 0.375 * s, 0.034 * s, sz * 0.525 * s];
+
+          // Under-rim folding hinge bracket + pivot pin + perimeter clip
+          steelParts.push({ geo: hingeBracketGeo, matrix: posMatrix(topPt[0], 0.699 * s, topPt[2]) });
+          steelParts.push({
+            geo: unitCyl12,
+            matrix: tubeMatrix([topPt[0] - 0.030 * s, 0.692 * s, topPt[2]], [topPt[0] + 0.030 * s, 0.692 * s, topPt[2]], 0.0095 * s, 0.0095 * s)
+          });
+          steelParts.push({
+            geo: rimClipGeo,
+            matrix: posMatrix(sx * 0.43 * s, 0.706 * s, sz * 0.52 * s, 0, sx * sz * 0.62, 0)
+          });
+
+          // Splayed gunmetal steel leg tube
+          steelParts.push({
+            geo: unitCyl14,
+            matrix: tubeMatrix(anklePt, topPt, 0.0158 * s, 0.0158 * s)
+          });
+
+          // Angled diagonal support brace from mid-leg slide collar up to center hub
+          const tMid = 0.47;
+          const midPt = [
+            anklePt[0] + (topPt[0] - anklePt[0]) * tMid,
+            anklePt[1] + (topPt[1] - anklePt[1]) * tMid,
+            anklePt[2] + (topPt[2] - anklePt[2]) * tMid
+          ];
+          const hubLugPt = [sx * 0.048 * s, 0.690 * s, sz * 0.042 * s];
+          steelParts.push({
+            geo: unitCyl12,
+            matrix: tubeMatrix(midPt, hubLugPt, 0.0105 * s, 0.0105 * s)
+          });
+
+          // Black polymer slide-lock collar ring at mid-leg brace junction
+          const collarLow = [
+            anklePt[0] + (topPt[0] - anklePt[0]) * (tMid - 0.028),
+            anklePt[1] + (topPt[1] - anklePt[1]) * (tMid - 0.028),
+            anklePt[2] + (topPt[2] - anklePt[2]) * (tMid - 0.028)
+          ];
+          const collarHigh = [
+            anklePt[0] + (topPt[0] - anklePt[0]) * (tMid + 0.028),
+            anklePt[1] + (topPt[1] - anklePt[1]) * (tMid + 0.028),
+            anklePt[2] + (topPt[2] - anklePt[2]) * (tMid + 0.028)
+          ];
+          polymerParts.push({
+            geo: unitCyl12,
+            matrix: tubeMatrix(collarLow, collarHigh, 0.0192 * s, 0.0192 * s)
+          });
+
+          // Black rubber non-marring foot cap sleeve + flat ground contact pad
+          const capBot = [sx * 0.379 * s, 0.004 * s, sz * 0.530 * s];
+          const capTop = [
+            anklePt[0] + (topPt[0] - anklePt[0]) * 0.042,
+            anklePt[1] + (topPt[1] - anklePt[1]) * 0.042,
+            anklePt[2] + (topPt[2] - anklePt[2]) * 0.042
+          ];
+          polymerParts.push({
+            geo: unitCyl14,
+            matrix: tubeMatrix(capBot, capTop, 0.0196 * s, 0.0196 * s)
+          });
+          polymerParts.push({
+            geo: footPadGeo,
+            matrix: posMatrix(capBot[0], 0.008 * s, capBot[2])
+          });
+        }
+      }
+
+      // Small dark rectangular front badge recessed/mounted on the +Z rim face
+      const badgeBezelGeo = new THREE.BoxGeometry(0.076 * s, 0.021 * s, 0.006 * s);
+      const badgeY = (0.740 - 0.0275) * s;
+      const badgeZ = (0.762 + 0.0012) * s;
+      polymerParts.push({
+        geo: badgeBezelGeo,
+        matrix: posMatrix(0, badgeY, badgeZ)
+      });
+
+      const steelGeo = mergeStaticParts(steelParts);
+      const polymerGeo = mergeStaticParts(polymerParts);
+      const badgeTrimGeo = new THREE.BoxGeometry(0.050 * s, 0.0072 * s, 0.0068 * s);
+
+      for (const g of [unitCyl14, unitCyl12, railGeo, crossRailGeo, hubDiskGeo, hingeBracketGeo, rimClipGeo, footPadGeo, badgeBezelGeo]) {
+        g.dispose();
+      }
+
+      const cached = { topGeo, steelGeo, polymerGeo, badgeTrimGeo, badgeY, badgeZ };
+      lifetimeMolds.set(key, cached);
+      return cached;
+    }
+
+    // Shared 8-seat clearance ring guide geometries & materials (0 draw calls when hidden!)
+    const clearanceMolds = new Map();
+    const clearanceZoneMat = new THREE.MeshBasicMaterial({
+      color: 0xd9b066,
+      transparent: true,
+      opacity: 0.10,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const clearanceDashMat = new THREE.LineBasicMaterial({
+      color: 0x9b6e29,
+      transparent: true,
+      opacity: 0.86
+    });
+    const clearanceSeatMat = new THREE.LineBasicMaterial({
+      color: 0x3b2350,
+      transparent: true,
+      opacity: 0.58
+    });
+
+    function getRoundClearanceGeometries(w) {
+      const key = w.toFixed(3);
+      if (clearanceMolds.has(key)) return clearanceMolds.get(key);
+
+      const innerR = w / 2 + 0.06;
+      const outerR = w / 2 + 2.5; // +30 in (0.762 m) all around -> 10 ft total 8-seat diameter
+      const ringGeo = new THREE.RingGeometry(innerR, outerR, 64);
+      ringGeo.rotateX(-Math.PI / 2);
+
+      // Dashed outer 10 ft clearance circle
+      const dashVerts = [];
+      const dashes = 48;
+      for (let i = 0; i < dashes; i++) {
+        const a0 = (i / dashes) * Math.PI * 2;
+        const a1 = ((i + 0.58) / dashes) * Math.PI * 2;
+        dashVerts.push(
+          Math.sin(a0) * outerR, 0, Math.cos(a0) * outerR,
+          Math.sin(a1) * outerR, 0, Math.cos(a1) * outerR
+        );
+      }
+      const dashGeo = new THREE.BufferGeometry();
+      dashGeo.setAttribute('position', new THREE.Float32BufferAttribute(dashVerts, 3));
+
+      // 8 chair slot outlines around r = w/2 + 1.35 ft (3.85 ft for 60" table)
+      const seatR = w / 2 + 1.35;
+      const seatVerts = [];
+      const hw = 0.72, hd = 0.72;
+      const rectCorners = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+      for (let sIdx = 0; sIdx < 8; sIdx++) {
+        const ang = (sIdx / 8) * Math.PI * 2;
+        const co = Math.cos(ang), si = Math.sin(ang);
+        const cx = Math.sin(ang) * seatR;
+        const cz = -Math.cos(ang) * seatR;
+        const pts = rectCorners.map(([lx, lz]) => [
+          cx + lx * co - lz * si,
+          0,
+          cz + lx * si + lz * co
+        ]);
+        for (let k = 0; k < 4; k++) {
+          const p0 = pts[k], p1 = pts[(k + 1) % 4];
+          seatVerts.push(p0[0], 0, p0[2], p1[0], 0, p1[2]);
+        }
+      }
+      const seatGeo = new THREE.BufferGeometry();
+      seatGeo.setAttribute('position', new THREE.Float32BufferAttribute(seatVerts, 3));
+
+      const cached = { ringGeo, dashGeo, seatGeo };
+      clearanceMolds.set(key, cached);
+      return cached;
+    }
+
+    const roundSelectionMolds = new Map();
+    function getRoundSelectionGeometries(w) {
+      const key = w.toFixed(3);
+      if (roundSelectionMolds.has(key)) return roundSelectionMolds.get(key);
+      const overlayGeo = new THREE.CircleGeometry(w / 2 + 0.16, 48);
+      overlayGeo.rotateX(-Math.PI / 2);
+      const segs = 56;
+      const r = w / 2 + 0.05;
+      const linePts = [];
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        linePts.push(Math.sin(a0) * r, 0, Math.cos(a0) * r, Math.sin(a1) * r, 0, Math.cos(a1) * r);
+      }
+      const rimGeo = new THREE.BufferGeometry();
+      rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePts, 3));
+      const cached = { overlayGeo, rimGeo };
+      roundSelectionMolds.set(key, cached);
+      return cached;
+    }
+
     function makeCanopy(group,w,d) {
       const edge=7.25, height=9.85;
       const roofMatA = new THREE.MeshStandardMaterial({color: 0xfffef9, side: THREE.DoubleSide, roughness: 0.88, transparent: true, opacity: 0.93});
@@ -344,24 +819,56 @@ if (canvas) {
       chairTube(group,[-halfRear,.35,-d*.29],[halfRear,.35,-d*.29],.032);
       chairTube(group,[-halfFrame,1.42,-d*.23],[halfFrame,1.42,-d*.23],.025);
     }
+
+    // 60" Round Table (Lifetime Commercial): 1.524 m Ø, 0.74 m H, 0.055 m top thickness,
+    // white granite speckle HDPE top, 4 splayed #3b3f45 folding steel legs, center-hub braces,
+    // black rubber foot caps, under-rim hinge brackets, front badge, and optional 8-seat ring.
     function makeRound(group,w) {
-      addContactShadow(group, w * 1.06, w * 1.06);
-      const legX = w * 0.27, legZ = w * 0.16;
-      for (const sx of [-1, 1]) {
-        const x = sx * legX;
-        for (const sz of [-1, 1]) {
-          const z = sz * legZ;
-          chairTube(group, [x, .04, z * 1.12], [x * 0.92, 2.38, z], .052, darkMetal);
-          cylinder(group, .068, .072, .06, chairFeet, x, .03, z * 1.12, 10);
-        }
-        chairTube(group, [x, .38, -legZ * 1.08], [x, .38, legZ * 1.08], .038, darkMetal);
-        chairTube(group, [x * 0.92, 1.35, 0], [0, 2.36, 0], .034, metal);
-      }
-      box(group, legX * 1.9, .07, .14, darkMetal, 0, 2.37, 0);
-      cylinder(group, w * 0.36, w * 0.36, .08, darkMetal, 0, 2.38, 0, 28);
-      cylinder(group, w/2, w/2, .14, white, 0, 2.49, 0, 44, true);
-      cylinder(group, w/2 + .012, w/2 + .012, .055, sideWhite, 0, 2.42, 0, 44);
+      addContactShadow(group, w * 1.07, w * 1.07);
+      const { topGeo, steelGeo, polymerGeo, badgeTrimGeo, badgeY, badgeZ } = getLifetimeRound60Geometries(w);
+
+      const topMesh = new THREE.Mesh(topGeo, whiteGraniteHdpe);
+      topMesh.castShadow = true;
+      topMesh.receiveShadow = true;
+      group.add(topMesh);
+
+      const steelMesh = new THREE.Mesh(steelGeo, gunmetalSteel);
+      steelMesh.castShadow = true;
+      steelMesh.receiveShadow = true;
+      group.add(steelMesh);
+
+      const polymerMesh = new THREE.Mesh(polymerGeo, blackPolymerCap);
+      polymerMesh.castShadow = false;
+      polymerMesh.receiveShadow = true;
+      group.add(polymerMesh);
+
+      const badgeTrim = new THREE.Mesh(badgeTrimGeo, badgePlateTrim);
+      badgeTrim.position.set(0, badgeY, badgeZ + 0.001);
+      group.add(badgeTrim);
+
+      // Optional (off-by-default) 8-seat clearance ring guide
+      const clearance = new THREE.Group();
+      const { ringGeo, dashGeo, seatGeo } = getRoundClearanceGeometries(w);
+      const zoneMesh = new THREE.Mesh(ringGeo, clearanceZoneMat);
+      zoneMesh.position.y = 0.044;
+      zoneMesh.renderOrder = 2;
+      clearance.add(zoneMesh);
+
+      const dashRing = new THREE.LineSegments(dashGeo, clearanceDashMat);
+      dashRing.position.y = 0.056;
+      dashRing.renderOrder = 3;
+      clearance.add(dashRing);
+
+      const seatSlots = new THREE.LineSegments(seatGeo, clearanceSeatMat);
+      seatSlots.position.y = 0.054;
+      seatSlots.renderOrder = 3;
+      clearance.add(seatSlots);
+
+      clearance.visible = false;
+      group.add(clearance);
+      return clearance;
     }
+
     function makeRectangle(group,w,d) {
       addContactShadow(group, w * 1.06, d * 1.12);
       const lx = Math.max(.6, w/2 - .58), lz = Math.max(.3, d/2 - .30);
@@ -369,14 +876,14 @@ if (canvas) {
         const x = sx * lx;
         for (const sz of [-1, 1]) {
           const z = sz * lz;
-          chairTube(group, [x, .04, z], [x, 2.36, z], .05, darkMetal);
-          cylinder(group, .065, .07, .06, chairFeet, x, .03, z, 10);
+          chairTube(group, [x, .04, z], [x, 2.36, z], .05, gunmetalSteel);
+          cylinder(group, .065, .07, .06, blackPolymerCap, x, .03, z, 10);
         }
-        chairTube(group, [x, .38, -lz], [x, .38, lz], .036, darkMetal);
-        chairTube(group, [x, 1.25, 0], [x - sx * 0.85, 2.35, 0], .032, metal);
+        chairTube(group, [x, .38, -lz], [x, .38, lz], .036, gunmetalSteel);
+        chairTube(group, [x, 1.25, 0], [x - sx * 0.85, 2.35, 0], .032, gunmetalSteel);
       }
-      for (const z of [-lz, lz]) box(group, w - .34, .07, .06, darkMetal, 0, 2.36, z);
-      box(group, w, .14, d, white, 0, 2.47, 0, true);
+      for (const z of [-lz, lz]) box(group, w - .34, .07, .06, gunmetalSteel, 0, 2.36, z);
+      box(group, w, .14, d, whiteGraniteHdpe, 0, 2.47, 0, true);
       box(group, w + .016, .065, d + .016, sideWhite, 0, 2.40, 0);
     }
 
@@ -462,32 +969,59 @@ if (canvas) {
       sunlight.shadow.camera.updateProjectionMatrix();
     }
 
+    const sharedOverlayMat = new THREE.MeshBasicMaterial({
+      color: 0xd7a458,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
     const models=new Map();
     function makeModel(o){
       const group=new THREE.Group();
       const w=Math.max(.5,Number(o.w)||2),d=Math.max(.5,Number(o.d)||2);
       let canopyMats = null;
+      let clearance = null;
       if(o.kind==='canopy')canopyMats=makeCanopy(group,w,d);
       else if(o.kind==='chair')makeChair(group,w,d);
-      else if(o.kind==='round')makeRound(group,w);
+      else if(o.kind==='round')clearance=makeRound(group,w);
       else makeRectangle(group,w,d);
-      const overlay=new THREE.Mesh(
-        new THREE.PlaneGeometry(w+.28,d+.28),
-        new THREE.MeshBasicMaterial({color:0xd7a458,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide})
-      );
-      overlay.rotation.x=-Math.PI/2;
+
+      const isRound = o.kind === 'round';
+      const roundSel = isRound ? getRoundSelectionGeometries(w) : null;
+      const overlayGeo = isRound ? roundSel.overlayGeo : new THREE.PlaneGeometry(w+.28,d+.28);
+      const overlay = new THREE.Mesh(overlayGeo, sharedOverlayMat);
+      if (!isRound) overlay.rotation.x = -Math.PI / 2;
       overlay.position.y=.075;
       overlay.visible=false;
       overlay.renderOrder=2;
       group.add(overlay);
+
+      const rimGeo = isRound ? roundSel.rimGeo : new THREE.EdgesGeometry(getBox(w,.012,d));
       const rim=new THREE.LineSegments(
-        new THREE.EdgesGeometry(getBox(w,.012,d)),
+        rimGeo,
         new THREE.LineBasicMaterial({color:0xc49342,transparent:true,opacity:.96,depthTest:false})
       );
       rim.position.y=.088;rim.visible=false;rim.renderOrder=3;group.add(rim);
       scene.add(group);
-      return {group,overlay,rim,canopyMats,kind:o.kind,w,d};
+      return {group,overlay,rim,canopyMats,clearance,sharedSelectionGeo:isRound,kind:o.kind,w,d};
     }
+
+    function disposeEntry(entry) {
+      scene.remove(entry.group);
+      if (!entry.sharedSelectionGeo) {
+        entry.overlay.geometry.dispose();
+        entry.rim.geometry.dispose();
+      }
+      entry.rim.material.dispose();
+      if (entry.canopyMats) {
+        entry.canopyMats.roofMatA.dispose();
+        entry.canopyMats.roofMatB.dispose();
+        entry.canopyMats.valanceMat.dispose();
+      }
+    }
+
     let lastW=0,lastH=0;
     function paint(data){
       if(!canvas.isConnected)return;
@@ -500,22 +1034,14 @@ if (canvas) {
         camera.aspect=w/h;camera.updateProjectionMatrix();
       }
       rebuildLawn(data.width,data.length);
+      const showClearance = Boolean(data.showClearanceGuides);
       const selectedNonCanopies = data.items.filter(it => it.selected && it.kind !== 'canopy');
       const seen=new Set();
       for(const o of data.items){
         seen.add(o.key);
         let entry=models.get(o.key);
         if(!entry||entry.kind!==o.kind||entry.w!==o.w||entry.d!==o.d){
-          if(entry){
-            scene.remove(entry.group);
-            entry.overlay.geometry.dispose();
-            entry.rim.geometry.dispose();
-            if(entry.canopyMats){
-              entry.canopyMats.roofMatA.dispose();
-              entry.canopyMats.roofMatB.dispose();
-              entry.canopyMats.valanceMat.dispose();
-            }
-          }
+          if(entry) disposeEntry(entry);
           entry=makeModel(o);models.set(o.key,entry);
         }
         entry.group.position.set(o.x,0,o.z);
@@ -523,6 +1049,9 @@ if (canvas) {
         entry.overlay.visible=!!o.selected;
         entry.rim.visible=!!(o.selected||o.bad);
         entry.rim.material.color.setHex(o.bad?0xc54e46:0xc49342);
+        if (entry.clearance) {
+          entry.clearance.visible = showClearance;
+        }
         if (entry.canopyMats) {
           const hasSelectedUnderneath = selectedNonCanopies.some(sub =>
             Math.abs(sub.x - o.x) <= o.w / 2 + 2 && Math.abs(sub.z - o.z) <= o.d / 2 + 2
@@ -542,14 +1071,7 @@ if (canvas) {
       }
       for(const [key,entry] of models){
         if(!seen.has(key)){
-          scene.remove(entry.group);
-          entry.overlay.geometry.dispose();
-          entry.rim.geometry.dispose();
-          if(entry.canopyMats){
-            entry.canopyMats.roofMatA.dispose();
-            entry.canopyMats.roofMatB.dispose();
-            entry.canopyMats.valanceMat.dispose();
-          }
+          disposeEntry(entry);
           models.delete(key);
         }
       }
@@ -570,6 +1092,15 @@ if (canvas) {
     },{once:true});
     window.Regal3D={
       ready:true,
+      metrics:LIFETIME_ROUND_60_METRICS,
+      getStats(){
+        return {
+          drawCalls: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+          geometries: renderer.info.memory.geometries,
+          textures: renderer.info.memory.textures
+        };
+      },
       render:paint,
       toBlob(callback){renderer.domElement.toBlob(callback,'image/png');}
     };

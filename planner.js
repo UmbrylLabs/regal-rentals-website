@@ -4,6 +4,31 @@
   const canvas = $('scene'), wrap = $('canvas-wrap'), ctx = canvas.getContext('2d');
   const LS_KEY = 'regal-planner-design-v1';
   const QUOTE_KEY = 'regal-planner-quote-v1';
+  const M_TO_FT = 1 / 0.3048; // Exact SI conversion: 1.524 m = 5.000 ft (60 in)
+  const LIFETIME_ROUND_60_ITEM = Object.freeze({
+    id: 'lifetime-round-60',
+    sku: 'TABLE-ROUND-60-LIFETIME',
+    name: '60" Round Table (Lifetime Commercial)',
+    category: 'Tables & Chairs',
+    style: 'round-table',
+    variant: 'lifetime-60',
+    description: '5 ft (1.524 m) commercial white granite blow-molded HDPE round table with dark charcoal folding steel legs (#3b3f45). Seats up to 8.',
+    priceCents: null,
+    priceUnit: 'per table',
+    quantityOwned: null,
+    diameterMeters: 1.524,
+    heightMeters: 0.74,
+    topThicknessMeters: 0.055,
+    quoteMeta: Object.freeze({
+      size: '60" / 5ft round',
+      seatsUpTo: 8,
+      finish: 'White granite',
+      frame: 'Dark steel (#3b3f45)',
+      diameterMeters: 1.524,
+      heightMeters: 0.74,
+      topThicknessMeters: 0.055
+    })
+  });
   const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
   const snap = n => Math.round(n * 2) / 2;
   const round = n => Math.round(n * 10) / 10;
@@ -12,7 +37,7 @@
   let width = 60, length = 50, products = [], catalogReady = false;
   let items = [], selected = null, selectedKeys = new Set(), multiMode = false;
   let pattern = 'line', activeFilter = 'all', serial = 0, dragging = null;
-  let xrayRoofs = false, dragSnapshot = null;
+  let xrayRoofs = false, showClearanceGuides = false, dragSnapshot = null;
   const undoStack = [];
   let view = {yaw:0.64,elev:0.82,dist:94,cx:0,cz:0};
   // Ease camera motion, not object dragging. Dragged equipment remains precise.
@@ -66,7 +91,30 @@
       const d = match ? clamp(+match[2],5,80) : 10;
       return {kind:'canopy',w,d,h:8.4,label:Math.round(w) + ' × ' + Math.round(d) + ' ft'};
     }
-    if (/round[- ]?table|round\b/i.test(text) && /table/i.test(text)) return {kind:'round',w:5,d:5,h:2.5,label:'5 ft diameter'};
+    if (/round[- ]?table|round\b/i.test(text) && /table/i.test(text)) {
+      const w = 1.524 * M_TO_FT, d = 1.524 * M_TO_FT, h = 0.74 * M_TO_FT, topThickness = 0.055 * M_TO_FT;
+      const isLifetime = p.id === 'lifetime-round-60' || /lifetime|white granite|60/i.test(text + ' ' + String(p.description || ''));
+      return {
+        kind: 'round',
+        w,
+        d,
+        h,
+        topThickness,
+        diameterMeters: 1.524,
+        heightMeters: 0.74,
+        topThicknessMeters: 0.055,
+        label: isLifetime ? '60″ / 5 ft round · Seats up to 8 · White granite' : '5 ft diameter',
+        quoteMeta: p.quoteMeta || {
+          size: '60" / 5ft round',
+          seatsUpTo: 8,
+          finish: 'White granite',
+          frame: 'Dark steel (#3b3f45)',
+          diameterMeters: 1.524,
+          heightMeters: 0.74,
+          topThicknessMeters: 0.055
+        }
+      };
+    }
     if (/rectang|6[- ]?foot|6['′]|folding table|banquet table/i.test(text) && /table/i.test(text)) return {kind:'rectangle',w:6,d:2.5,h:2.5,label:'6 × 2.5 ft'};
     if (/chair|seating/i.test(text)) return {kind:'chair',w:1.65,d:1.7,h:2.8,label:'1.65 × 1.7 ft'};
     return null;
@@ -75,6 +123,14 @@
     const dims = classify(raw);
     if (!dims) return null;
     return Object.assign({}, raw, dims);
+  }
+  function ensureBuiltinPlannerCatalog(list) {
+    const hasLifetimeRound = list.some(p => p.kind === 'round' && (/lifetime/i.test(p.name) || p.id === 'lifetime-round-60'));
+    if (!hasLifetimeRound) {
+      const decorated = decorate(LIFETIME_ROUND_60_ITEM);
+      if (decorated) list.push(decorated);
+    }
+    return list;
   }
   function productOf(item) { return products.find(p => p.id === item.pid); }
   function placedInfo(item) { return productOf(item) || {name:'Unavailable equipment',kind:'rectangle',w:4,d:3,h:2.5,priceCents:null}; }
@@ -186,7 +242,14 @@
     }
     return true;
   }
-  function isOutside(o) {return corners(o,placedInfo(o)).some(p=>Math.abs(p[0])>width/2+.01 || Math.abs(p[1])>length/2+.01);}
+  function isOutside(o) {
+    const p = placedInfo(o);
+    if (p.kind === 'round') {
+      const r = p.w / 2;
+      return Math.abs(o.x) + r > width / 2 + .01 || Math.abs(o.z) + r > length / 2 + .01;
+    }
+    return corners(o,p).some(pt=>Math.abs(pt[0])>width/2+.01 || Math.abs(pt[1])>length/2+.01);
+  }
   function overlaps(o) {return items.some(x=>x!==o && collide(o,x));}
   function refreshWarnings(counts) {
     let collisions=0, outside=0;
@@ -217,6 +280,17 @@
       return;
     }
     const p=placedInfo(o);
+    const metaHtml = p.quoteMeta
+      ? '<div class="selected-specs">' +
+          '<span class="selected-spec-pill">' + esc(p.quoteMeta.size) + '</span>' +
+          '<span class="selected-spec-pill">Seats up to ' + esc(p.quoteMeta.seatsUpTo) + '</span>' +
+          '<span class="selected-spec-pill">' + esc(p.quoteMeta.finish) + '</span>' +
+        '</div>'
+      : '';
+    const clearanceHtml = p.kind === 'round'
+      ? '<button type="button" class="clearance-toggle-btn' + (showClearanceGuides ? ' active' : '') + '" data-toggle-clearance aria-pressed="' + showClearanceGuides + '">◯ ' +
+        (showClearanceGuides ? 'Hide 8-seat clearance ring (10 ft Ø)' : 'Show 8-seat clearance ring (10 ft Ø)') + '</button>'
+      : '';
     let smartHtml = '';
     if (p.kind === 'round' && findProduct('chair')) {
       smartHtml = '<div class="smart-actions"><button type="button" class="smart-action-btn" data-smart="seat-round-8">✦ Seat 8 chairs around table</button><button type="button" class="smart-action-btn smart-action-btn--alt" data-smart="seat-round-10">+10</button></div>';
@@ -227,6 +301,8 @@
     }
     el.innerHTML='<div class="selected-name">' + esc(p.name) + '</div><div class="selected-info">' +
       esc(p.label) + ' · Rotation ' + o.r + '°</div>' +
+      metaHtml +
+      clearanceHtml +
       smartHtml +
       '<div class="selected-controls"><button type="button" data-rotate="-15" aria-label="Rotate left 15 degrees">↶ −15°</button><button type="button" data-rotate="15" aria-label="Rotate right 15 degrees">↷ +15°</button></div>' +
       '<div class="position-fields"><label>Left / right (ft)<input type="number" id="selected-x" min="-200" max="200" step="0.5" value="' + o.x + '"></label>' +
@@ -636,14 +712,18 @@
         face(o,[[-w/2,roof,z],[w/2,roof,z],[w/2,roof-.6,z],[-w/2,roof-.6,z]],'#f9f8f3','#d5d1c8',ra);
       }
     }else if(p.kind==='round'){
-      box(o,0,1.35,0,.32,2.7,.32,['#adaaa2','#888981','#a0a39d']);
-      for(let i=0;i<12;i++){
-        const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
-        face(o,[[0,2.51,0],[w/2*Math.cos(a),2.51,d/2*Math.sin(a)],[w/2*Math.cos(b),2.51,d/2*Math.sin(b)]],
-          i%2===0?'#fffefa':'#f3eee8','#e9e0d8');
-        face(o,[[w/2*Math.cos(a),2.38,d/2*Math.sin(a)],[w/2*Math.cos(a),2.51,d/2*Math.sin(a)],
-          [w/2*Math.cos(b),2.51,d/2*Math.sin(b)],[w/2*Math.cos(b),2.38,d/2*Math.sin(b)]],
-          '#eee7df','#d8d1c9');
+      const topY = p.h || (0.74 * M_TO_FT), botY = topY - (p.topThickness || (0.055 * M_TO_FT));
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        box(o,sx*1.12,botY*0.5,sz*1.58,.11,botY,.11,['#484d54','#3b3f45','#33373d']);
+        box(o,sx*1.23,.05,sz*1.73,.14,.10,.14,['#1b1e22','#14171a','#1b1e22']);
+      }
+      for(let i=0;i<16;i++){
+        const a=i*Math.PI/8,b=(i+1)*Math.PI/8;
+        face(o,[[0,topY,0],[w/2*Math.cos(a),topY,d/2*Math.sin(a)],[w/2*Math.cos(b),topY,d/2*Math.sin(b)]],
+          i%2===0?'#f1eee7':'#eae6dd','#dfdad0');
+        face(o,[[w/2*Math.cos(a),botY,d/2*Math.sin(a)],[w/2*Math.cos(a),topY,d/2*Math.sin(a)],
+          [w/2*Math.cos(b),topY,d/2*Math.sin(b)],[w/2*Math.cos(b),botY,d/2*Math.sin(b)]],
+          '#e3dfd6','#cfcac0');
       }
     }else if(p.kind==='rectangle'){
       for(const x of [-w/2+.45,w/2-.45])for(const z of [-d/2+.27,d/2-.27])
@@ -692,7 +772,7 @@
       }
       try{
         window.Regal3D.render({
-          width,length,view:{...view},viewMode:activeView,xrayRoofs,
+          width,length,view:{...view},viewMode:activeView,xrayRoofs,showClearanceGuides,
           items:summaries.map(({o,p})=>({...o,w:p.w,d:p.d,kind:p.kind,
             selected:selectedKeys.has(o.key),bad:bad.has(o.key)}))
         });
@@ -713,6 +793,18 @@
     path([[-width/2,0,-length/2],[width/2,0,-length/2],[width/2,0,length/2],[-width/2,0,length/2]],'#b0ca95','#fff5d5',2);
     for(let x=-width/2;x<=width/2+.01;x+=5)line([x,.02,-length/2],[x,.02,length/2],x%10===0?'#e2eccb':'#c4dbb4',x%10===0?1.2:.7,.8);
     for(let z=-length/2;z<=length/2+.01;z+=5)line([-width/2,.02,z],[width/2,.02,z],z%10===0?'#e2eccb':'#c4dbb4',z%10===0?1.2:.7,.8);
+    if(showClearanceGuides){
+      for(const o of items){
+        const p=placedInfo(o);
+        if(p.kind!=='round')continue;
+        const outerR=p.w/2+2.5,segs=32,ringPts=[];
+        for(let i=0;i<segs;i++){
+          const ang=(i/segs)*Math.PI*2;
+          ringPts.push([o.x+Math.cos(ang)*outerR,.035,o.z+Math.sin(ang)*outerR]);
+        }
+        path(ringPts,'#d9b06626','#9b6e29',1.4,.9);
+      }
+    }
     // Draw subtle contact shadows to make placement legible.
     for(const o of items){
       const p=placedInfo(o), corners2=corners(o,p);
@@ -749,14 +841,26 @@
       if((a.y>y)!==(b.y>y) && x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside;
     }return inside;
   }
+  function footprintPoints(o,p) {
+    if(p.kind==='round'){
+      const r=p.w/2,pts=[];
+      for(let i=0;i<12;i++){
+        const ang=(i/12)*Math.PI*2;
+        pts.push([o.x+Math.cos(ang)*r,o.z+Math.sin(ang)*r]);
+      }
+      return pts;
+    }
+    return corners(o,p);
+  }
   function pick(x,y) {
     // Prioritize furniture beneath a canopy instead of treating its large roof
     // as an invisible obstruction to picking the tables and chairs below.
     const hits=[];
     for(const o of items){
-      const p=placedInfo(o),h=p.kind==='canopy'?7.4:p.kind==='chair'?1.62:2.5;
-      const top=corners(o,p).map(v=>project(v[0],h,v[1]));
-      const bottom=corners(o,p).map(v=>project(v[0],0,v[1]));
+      const p=placedInfo(o),h=p.kind==='canopy'?7.4:p.kind==='chair'?1.62:(p.h||2.5);
+      const pts=footprintPoints(o,p);
+      const top=pts.map(v=>project(v[0],h,v[1]));
+      const bottom=pts.map(v=>project(v[0],0,v[1]));
       const inside=top.every(Boolean)&&inPoly(x,y,top) ||
         bottom.every(Boolean)&&inPoly(x,y,bottom);
       const center=project(o.x,h,o.z);
@@ -968,6 +1072,27 @@
     dirty=true;
     notify(xrayRoofs?'See-through tent roofs ON — tables beneath canopies stay visible.':'Solid tent roofs restored.');
   });
+  function syncClearanceUi(){
+    const btn=$('toggle-clearance');
+    if(btn){
+      btn.classList.toggle('active',showClearanceGuides);
+      btn.setAttribute('aria-pressed',String(showClearanceGuides));
+    }
+    document.querySelectorAll('[data-toggle-clearance]').forEach(el=>{
+      el.classList.toggle('active',showClearanceGuides);
+      el.setAttribute('aria-pressed',String(showClearanceGuides));
+    });
+  }
+  function toggleClearanceGuides(){
+    showClearanceGuides=!showClearanceGuides;
+    syncClearanceUi();
+    renderSelection();
+    dirty=true;
+    notify(showClearanceGuides
+      ?'8-seat clearance rings ON (10 ft Ø dining & pull-out spacing guide).'
+      :'8-seat clearance rings hidden.');
+  }
+  $('toggle-clearance')?.addEventListener('click',toggleClearanceGuides);
   $('view-3d').addEventListener('click',()=>setView('3d'));
   $('view-top').addEventListener('click',()=>setView('top'));
   $('view-eye').addEventListener('click',()=>setView('eye'));
@@ -1003,6 +1128,7 @@
   });
   $('selection-panel').addEventListener('click',e=>{
     const btn=e.target.closest('button');if(!btn)return;
+    if(btn.hasAttribute('data-toggle-clearance')){toggleClearanceGuides();return;}
     if(btn.dataset.smart){handleSmartAction(btn.dataset.smart);return;}
     if(btn.dataset.rotate)rotate(Number(btn.dataset.rotate));
     if(btn.id==='delete-item')removeSelected();
@@ -1200,7 +1326,17 @@
   async function transferQuote(){
     if(!catalogReady||!items.length){notify('Add published equipment to your design first.');return;}
     try{
-      const counts=[...countById()].map(([productId,quantity])=>({productId,quantity}));
+      const counts=[...countById()].map(([productId,quantity])=>{
+        const p=products.find(x=>x.id===productId);
+        return {
+          productId,
+          quantity,
+          name:p?.name||'',
+          style:p?.style||'',
+          category:p?.category||'',
+          quoteMeta:p?.quoteMeta||null
+        };
+      });
       const url=await shareUrl();
       const payload={v:1,items:counts,layoutUrl:url,width,length,seats:items.filter(o=>placedInfo(o).kind==='chair').length};
       sessionStorage.setItem(QUOTE_KEY,JSON.stringify(payload));
@@ -1215,14 +1351,14 @@
       const response=await fetch('/api/public/storefront',{headers:{Accept:'application/json'},cache:'no-store'});
       const json=await response.json();
       if(!response.ok||!json.ok)throw Error('Live catalog unavailable');
-      products=(Array.isArray(json.products)?json.products:[]).map(decorate).filter(Boolean);
+      products=ensureBuiltinPlannerCatalog((Array.isArray(json.products)?json.products:[]).map(decorate).filter(Boolean));
       catalogReady=true;
       $('catalog-status').textContent=products.length?'Showing published rental inventory':'No published compatible equipment yet.';
     }catch(err){
       // Example models are for visualization only; quotes cannot be submitted without verified inventory IDs.
       products=[
         {id:'sample-chair',name:'White Folding Chair',style:'chair',priceCents:null,quantityOwned:0},
-        {id:'sample-round',name:'60-inch Round Table',style:'round-table',priceCents:null,quantityOwned:0},
+        Object.assign({},LIFETIME_ROUND_60_ITEM,{id:'sample-round',quantityOwned:0}),
         {id:'sample-rect',name:'6-foot Rectangle Table',style:'rectangle-table',priceCents:null,quantityOwned:0},
         {id:'sample-10',name:'10×10 Pop-Up Canopy',style:'canopy',priceCents:null,quantityOwned:0},
         {id:'sample-20',name:'10×20 Pop-Up Canopy',style:'canopy',priceCents:null,quantityOwned:0}

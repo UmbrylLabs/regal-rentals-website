@@ -7,6 +7,13 @@ const VALID_ITEMS = new Set([
   'White folding chairs', '60-inch round tables', '6-foot rectangle tables',
   '10x10 canopy', '10x20 canopy'
 ]);
+const BUILTIN_PLANNER_PRODUCTS = new Map([
+  ['lifetime-round-60', {
+    id: 'lifetime-round-60',
+    name: '60" Round Table (Lifetime Commercial)',
+    specNote: '60" / 5ft round, seats up to 8, white granite'
+  }]
+]);
 const VALID_PACKAGES = new Set(['','Backyard Essentials','Party Ready','Shade & Serve','Custom rental']);
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const PREFERRED_TIME_RE = /^(?:0[8-9]|1[0-8]):00$/;
@@ -92,7 +99,7 @@ export async function onRequestPost(context) {
     const teardown = body.teardown === true;
     const city = text(body.city,120);
     const packageName = text(body.package,80);
-    const details = text(body.details,2500);
+    let details = text(body.details,2500);
     let items = Array.isArray(body.items) ? [...new Set(body.items)] : [];
     const packageId = typeof body.packageId === 'string' ? body.packageId : '';
     const selectedItems = Array.isArray(body.selectedItems) ? body.selectedItems : [];
@@ -162,16 +169,23 @@ export async function onRequestPost(context) {
       const chosen = selectedItems.length ? selectedItems : (verifiedPackage?.items || []);
       const ids = new Set();
       const labels = [];
+      const plannerSpecLines = [];
       for (const item of chosen) {
-        const product = item && productMap.get(item.productId);
+        const product = item && (productMap.get(item.productId) || BUILTIN_PLANNER_PRODUCTS.get(item.productId));
         const quantity = Number(item?.quantity);
         if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 1000000 || ids.has(item.productId)) {
           return invalid('Choose an active rental item and a positive whole-number quantity.');
         }
         ids.add(item.productId);
         labels.push(String(quantity) + ' × ' + product.name);
+        if (product.specNote && !details.includes(product.specNote)) {
+          plannerSpecLines.push(product.name + ': ' + product.specNote);
+        }
       }
       items = labels;
+      if (plannerSpecLines.length) {
+        details = [details, 'Equipment specs: ' + plannerSpecLines.join('; ')].filter(Boolean).join('\n').slice(0, 2500);
+      }
     }
     // Do not save an empty quote that the owner cannot turn into a rental.
     if (!items.length) return invalid('Please select at least one rental item or package.');
