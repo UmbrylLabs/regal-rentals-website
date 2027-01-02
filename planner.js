@@ -116,7 +116,21 @@
       };
     }
     if (/rectang|6[- ]?foot|6['′]|folding table|banquet table/i.test(text) && /table/i.test(text)) return {kind:'rectangle',w:6,d:2.5,h:2.5,label:'6 × 2.5 ft'};
-    if (/chair|seating/i.test(text)) return {kind:'chair',w:1.65,d:1.7,h:2.8,label:'1.65 × 1.7 ft'};
+    if (/chair|seating/i.test(text)) {
+      const w = 0.45 * M_TO_FT, d = 0.47 * M_TO_FT, h = 0.80 * M_TO_FT, seatHeight = 0.445 * M_TO_FT;
+      return {
+        kind: 'chair',
+        w,
+        d,
+        h,
+        seatHeight,
+        widthMeters: 0.45,
+        depthMeters: 0.47,
+        heightMeters: 0.80,
+        seatHeightMeters: 0.445,
+        label: '17.7″ × 18.5″ · 17.5″ seat'
+      };
+    }
     return null;
   }
   function decorate(raw) {
@@ -211,6 +225,11 @@
     const hx = p.w/2, hz = p.d/2;
     return [[-hx,-hz],[hx,-hz],[hx,hz],[-hx,hz]].map(v => [o.x+v[0]*co-v[1]*si,o.z+v[0]*si+v[1]*co]);
   }
+  function chairBackrestCorners(o,p) {
+    const a = o.r * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
+    const hx = p.w/2, z0 = -p.d/2, z1 = Math.min(p.d/2, -p.d/2 + 0.46);
+    return [[-hx,z0],[hx,z0],[hx,z1],[-hx,z1]].map(v => [o.x+v[0]*co-v[1]*si,o.z+v[0]*si+v[1]*co]);
+  }
   function collide(a,b) {
     const pa=placedInfo(a),pb=placedInfo(b);
     if ((pa.kind === 'canopy') !== (pb.kind === 'canopy')) return false; // Equipment may sit beneath shade.
@@ -226,10 +245,15 @@
       const dx = circ.x - rect.x, dz = circ.z - rect.z;
       const lx = dx * co + dz * si, lz = -dx * si + dz * co;
       const hx = pr.w / 2, hz = pr.d / 2;
-      const nearX = clamp(lx, -hx, hx), nearZ = clamp(lz, -hz, hz);
+      // A 0.445 m chair seat slides cleanly beneath a 0.74 m round table until the 0.80 m backrest meets the rim.
+      const zMax = pr.kind === 'chair' ? Math.min(hz, -hz + 0.46) : hz;
+      const nearX = clamp(lx, -hx, hx), nearZ = clamp(lz, -hz, zMax);
       return Math.hypot(lx - nearX, lz - nearZ) < (pc.w / 2 - 0.12);
     }
-    const ca=corners(a,pa), cb=corners(b,pb);
+    const chairVsRectTable = (pa.kind === 'chair' && pb.kind === 'rectangle') ||
+      (pa.kind === 'rectangle' && pb.kind === 'chair');
+    const ca = (chairVsRectTable && pa.kind === 'chair') ? chairBackrestCorners(a,pa) : corners(a,pa);
+    const cb = (chairVsRectTable && pb.kind === 'chair') ? chairBackrestCorners(b,pb) : corners(b,pb);
     const axes=[];
     for (const poly of [ca,cb]) for (let i=0;i<2;i++) {
       const e=[poly[i+1][0]-poly[i][0],poly[i+1][1]-poly[i][1]];
@@ -730,11 +754,14 @@
         box(o,x,1.18,z,.16,2.36,.16,['#b2ada8','#91908d','#aba6a0']);
       box(o,0,2.43,0,w,.2,d,['#faf8f4','#ddd8d1','#e9e4dd']);
     }else if(p.kind==='chair'){
-      const shade=['#fcfcfb','#dedddc','#e9e8e5'];
-      for(const x of [-.62,.62])for(const z of [-.58,.58])
-        box(o,x,.75,z,.13,1.5,.13,['#dcdedd','#a6aaa8','#bec2bf']);
-      box(o,0,1.58,0,1.45,.18,1.42,shade);
-      box(o,0,2.27,-.67,1.44,1.2,.16,shade);
+      const shade=['#f4f5f7','#e2e5ea','#eceef2'];
+      const frameShade=['#dcdfe4','#c5c9d0','#d2d6dc'];
+      const seatY=p.seatHeight||(0.445*M_TO_FT),topY=p.h||(0.80*M_TO_FT);
+      for(const x of [-w*.44,w*.44])for(const z of [-d*.44,d*.34])
+        box(o,x,seatY*.5,z,.075,seatY,.075,frameShade);
+      box(o,0,0.18*M_TO_FT,d*.20,w*.88,.055,.055,frameShade);
+      box(o,0,seatY-.04,0.08,w*.86,.10,d*.84,shade);
+      box(o,0,topY-.33,-d*.40,w*.96,.66,.09,shade);
     }
   }
   function drawTrees() {
@@ -857,7 +884,7 @@
     // as an invisible obstruction to picking the tables and chairs below.
     const hits=[];
     for(const o of items){
-      const p=placedInfo(o),h=p.kind==='canopy'?7.4:p.kind==='chair'?1.62:(p.h||2.5);
+      const p=placedInfo(o),h=p.kind==='canopy'?7.4:p.kind==='chair'?(p.seatHeight||1.46):(p.h||2.5);
       const pts=footprintPoints(o,p);
       const top=pts.map(v=>project(v[0],h,v[1]));
       const bottom=pts.map(v=>project(v[0],0,v[1]));
