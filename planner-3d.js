@@ -14,6 +14,18 @@ export const LIFETIME_ROUND_60_METRICS = Object.freeze({
   clearanceRadiusFeet: 5.0 // 10 ft (3.048 m) total 8-seat dining + pull-out zone
 });
 
+export const FOLDING_CHAIR_METRICS = Object.freeze({
+  widthMeters: 0.45,
+  depthMeters: 0.47,
+  heightMeters: 0.80,
+  seatHeightMeters: 0.445,
+  frontStretcherHeightMeters: 0.18,
+  widthFeet: 0.45 * M_TO_FT,
+  depthFeet: 0.47 * M_TO_FT,
+  heightFeet: 0.80 * M_TO_FT,
+  seatHeightFeet: 0.445 * M_TO_FT
+});
+
 const canvas = document.getElementById('scene-3d');
 if (canvas) {
   try {
@@ -269,12 +281,15 @@ if (canvas) {
       parent.add(mesh);
       return mesh;
     }
-    // Photo-matched DuraMax-style white folding chair. Rounded plastic
-    // backrest and seat, painted metal tubes, crossed legs and end caps.
-    // Retain the 2D planner's dimensions for saved layouts/collision checks.
+    // Commercial white plastic event folding chair shared materials & geometry cache:
+    // - Seat & fan-backrest: warm off-white satin polypropylene (#f4f5f7, roughness 0.48)
+    // - Tubular steel A-frame: cooler light-gray/white powder-coated steel (#dcdfe4, roughness 0.35, metalness 0.25)
+    // - Non-slip foot caps: matte light-gray rubber (#c8ccd2) resting flush at y = 0
     const chairMolds = new Map();
-    const chairPaint = material(0xe9ebea, 0.61, 0.18);
-    const chairFeet = material(0xc6c8c5, 0.94);
+    const chairPolypropylene = material(0xf4f5f7, 0.48, 0.02);
+    const chairFrameSteel = material(0xdcdfe4, 0.35, 0.25);
+    const chairRubberCaps = material(0xc8ccd2, 0.88, 0.03);
+    const chairPaint = chairFrameSteel;
     const chairUnitUp = new THREE.Vector3(0,1,0);
     function chairTube(group,a,b,radius=.042,mat=chairPaint) {
       const delta=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
@@ -739,85 +754,552 @@ if (canvas) {
       roofMeshes.forEach(m => { m.renderOrder = 4; });
       return {roofMatA, roofMatB, valanceMat};
     }
+    // Swept 3D circular tube along an arbitrary polyline using parallel-transport frames
+    // (used for the curved U-shaped rear stabilizer tube).
+    function buildSweptTubeGeometry(points, radius, radialSegs = 12) {
+      const n = points.length;
+      const positions = [];
+      const normals = [];
+      const tangents = points.map((p, idx) => {
+        const prev = points[Math.max(0, idx - 1)];
+        const next = points[Math.min(n - 1, idx + 1)];
+        return new THREE.Vector3(next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]).normalize();
+      });
+
+      let n1 = new THREE.Vector3(0, 0, 1);
+      if (Math.abs(tangents[0].dot(n1)) > 0.9) n1.set(0, 1, 0);
+      n1.sub(tangents[0].clone().multiplyScalar(tangents[0].dot(n1))).normalize();
+
+      for (let k = 0; k < n; k++) {
+        const t = tangents[k];
+        if (k > 0) {
+          n1.sub(t.clone().multiplyScalar(t.dot(n1)));
+          if (n1.lengthSq() < 1e-8) n1.set(0, 1, 0).sub(t.clone().multiplyScalar(t.y));
+          n1.normalize();
+        }
+        const n2 = new THREE.Vector3().crossVectors(t, n1).normalize();
+        const [px, py, pz] = points[k];
+        for (let i = 0; i <= radialSegs; i++) {
+          const a = (i / radialSegs) * Math.PI * 2;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const nx = ca * n1.x + sa * n2.x;
+          const ny = ca * n1.y + sa * n2.y;
+          const nz = ca * n1.z + sa * n2.z;
+          positions.push(px + radius * nx, py + radius * ny, pz + radius * nz);
+          normals.push(nx, ny, nz);
+        }
+      }
+
+      const ringStride = radialSegs + 1;
+      const indices = [];
+      for (let k = 0; k < n - 1; k++) {
+        const aBase = k * ringStride;
+        const bBase = (k + 1) * ringStride;
+        for (let i = 0; i < radialSegs; i++) {
+          const a0 = aBase + i, a1 = bBase + i;
+          const b0 = aBase + i + 1, b1 = bBase + i + 1;
+          indices.push(a0, b0, a1, b0, b1, a1);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.setIndex(indices);
+      return geo;
+    }
+
+    // Angled non-slip rubber foot cap whose upper sleeve follows the angled leg tube
+    // while its flat treaded sole rests 100% flush on the y = 0 ground plane (zero float or clip).
+    function buildFlushFootCapGeometry(xCenter, zFloor, slopeZPerY, sx, sy, sz, capHeightM = 0.036, rBotM = 0.0135, rTopM = 0.0120) {
+      const segs = 16;
+      const slices = [
+        { yM: 0.0000, rM: 0.0000 },
+        { yM: 0.0000, rM: rBotM - 0.0015 },
+        { yM: 0.0022, rM: rBotM },
+        { yM: capHeightM * 0.88, rM: rTopM + 0.0005 },
+        { yM: capHeightM, rM: rTopM },
+        { yM: capHeightM, rM: 0.0075 }
+      ];
+      const ringCount = slices.length;
+      const positions = [];
+      for (let i = 0; i <= segs; i++) {
+        const theta = (i / segs) * Math.PI * 2;
+        const sinT = Math.sin(theta), cosT = Math.cos(theta);
+        for (let j = 0; j < ringCount; j++) {
+          const { yM, rM } = slices[j];
+          const czM = zFloor + yM * slopeZPerY;
+          positions.push(
+            (xCenter + rM * sinT) * sx,
+            yM * sy,
+            (czM + rM * cosT) * sz
+          );
+        }
+      }
+      const indices = [];
+      for (let i = 0; i < segs; i++) {
+        const aBase = i * ringCount;
+        const bBase = (i + 1) * ringCount;
+        for (let j = 0; j < ringCount - 1; j++) {
+          const a0 = aBase + j, a1 = aBase + j + 1;
+          const b0 = bBase + j, b1 = bBase + j + 1;
+          indices.push(a0, b0, a1, b0, b1, a1);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Contoured polypropylene seat pan (~0.39 m W x 0.40 m D, 0.445 m crown height):
+    // beveled/rounded superellipse corners, subtle ergonomic central concave dish,
+    // and smooth curved waterfall front lip (+Z).
+    function buildContouredSeatGeometry(sx, sy, sz) {
+      const zCenterM = 0.036;   // Spans z in [-0.163 m, +0.235 m] -> 0.398 m (~0.40 m) depth
+      const halfDM = 0.199;
+      const seatCrownM = 0.445; // Exact 0.445 m (~17.5 in) seat height
+      const segs = 38;
+      const profileRho = [
+        // Upper sitting surface (0 -> outer rim)
+        { rho: 0.00, edgeT: 0.0 },
+        { rho: 0.28, edgeT: 0.0 },
+        { rho: 0.56, edgeT: 0.0 },
+        { rho: 0.82, edgeT: 0.0 },
+        { rho: 0.94, edgeT: 0.06 },
+        // Rounded perimeter bevel / waterfall front lip
+        { rho: 0.985, edgeT: 0.24 },
+        { rho: 1.000, edgeT: 0.52 },
+        { rho: 0.982, edgeT: 0.82 },
+        // Closed recessed underside pan
+        { rho: 0.920, edgeT: 1.00 },
+        { rho: 0.000, edgeT: 0.94 }
+      ];
+      const ringCount = profileRho.length;
+      const positions = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const phi = (i / segs) * Math.PI * 2;
+        const sinP = Math.sin(phi);
+        const cosP = Math.cos(phi);
+        // Subtle rear taper (0.388 m wide in front, 0.372 m at rear) so seat clears side frame tubes
+        const rearFactor = Math.max(0, -cosP);
+        const halfWM = 0.194 - 0.008 * rearFactor;
+        // Superellipse exponent p = 4.6 creates smooth ~4.5 cm rounded corners with C-infinity continuity
+        const pExp = 4.6;
+        const denom = Math.pow(
+          Math.pow(Math.abs(sinP), pExp) + Math.pow(Math.abs(cosP), pExp),
+          1 / pExp
+        ) || 1;
+
+        for (let j = 0; j < ringCount; j++) {
+          const { rho, edgeT } = profileRho[j];
+          const xM = (rho * halfWM * sinP) / denom;
+          const zM = zCenterM + (rho * halfDM * cosP) / denom;
+
+          // Subtle central concave dish (~9.5 mm scoop inside the supportive perimeter crown)
+          const dishRadial = Math.hypot(xM / 0.158, (zM - 0.014) / 0.152);
+          const dishDepthM = 0.0095 * Math.pow(Math.max(0, 1 - dishRadial * dishRadial), 1.55);
+
+          // Curved waterfall front lip forward of z = +0.158 m
+          const wfFrac = Math.max(0, Math.min(1, (zM - 0.158) / (0.235 - 0.158)));
+          const waterfallDropM = 0.020 * Math.pow(wfFrac, 2.05);
+
+          const topSurfaceYM = seatCrownM - dishDepthM - waterfallDropM;
+          // Lip roll thickness deepens slightly at the front waterfall nose (0.027 m front vs 0.019 m sides/rear)
+          const apronThickM = 0.019 + 0.008 * Math.pow(wfFrac, 1.6);
+          const yM = topSurfaceYM - edgeT * apronThickM;
+
+          positions.push(xM * sx, yM * sy, zM * sz);
+        }
+      }
+
+      const indices = [];
+      for (let i = 0; i < segs; i++) {
+        const aBase = i * ringCount;
+        const bBase = (i + 1) * ringCount;
+        for (let j = 0; j < ringCount - 1; j++) {
+          const a0 = aBase + j, a1 = aBase + j + 1;
+          const b0 = bBase + j, b1 = bBase + j + 1;
+          indices.push(a0, a1, b0, b0, a1, b1);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Wide curved arch-top fan-backrest (~0.44 m wide, ~0.20 m tall, peaking at exact 0.800 m height)
+    // with raised rounded perimeter rim and wrap-around side sleeves covering the top of the front frame tubes.
+    function buildFanBackrestGeometry(mainLegZM, sx, sy, sz) {
+      const cols = 24;
+      const halfSpanXM = 0.203; // Meets the centers of the left & right wrap-around side sleeves
+      // Closed vertical cross-section loop: [vFrac (0=bottom..1=top), sideSign (+1=front, 0=crest, -1=back), rimBulge]
+      const vSteps = [
+        // Bottom rounded rim
+        { v: 0.000, side: 0.00, rim: 1.0 },
+        { v: 0.020, side: 0.84, rim: 0.95 },
+        { v: 0.070, side: 1.00, rim: 0.62 },
+        // Smooth inner front panel
+        { v: 0.145, side: 1.00, rim: 0.04 },
+        { v: 0.500, side: 1.00, rim: 0.00 },
+        { v: 0.850, side: 1.00, rim: 0.06 },
+        // Raised rounded top perimeter rim (front -> arch crest -> back)
+        { v: 0.925, side: 1.00, rim: 0.85 },
+        { v: 0.978, side: 0.86, rim: 1.00 },
+        { v: 1.000, side: 0.00, rim: 0.80 },
+        { v: 0.978, side: -0.86, rim: 1.00 },
+        { v: 0.925, side: -1.00, rim: 0.85 },
+        // Smooth rear panel
+        { v: 0.850, side: -1.00, rim: 0.06 },
+        { v: 0.500, side: -1.00, rim: 0.00 },
+        { v: 0.145, side: -1.00, rim: 0.04 },
+        // Bottom rounded rim return
+        { v: 0.070, side: -1.00, rim: 0.62 },
+        { v: 0.020, side: -0.84, rim: 0.95 },
+        { v: 0.000, side: 0.00, rim: 1.0 }
+      ];
+      const loopCount = vSteps.length;
+      const panelPos = [];
+
+      // Normal direction perpendicular to the inclined backrest plane (tilted backward ~21.3° along main tube)
+      const legSlope = (0.156 - (-0.146)) / 0.774; // dz/dy magnitude
+      const invNorm = 1 / Math.hypot(1, legSlope);
+      const nFrontY = legSlope * invNorm;  // Slight +Y component on front normal
+      const nFrontZ = 1.0 * invNorm;       // Strong +Z component on front normal
+
+      for (let i = 0; i <= cols; i++) {
+        const u = -1 + (2 * i) / cols; // -1..+1 across width
+        const xM = u * halfSpanXM;
+        // Arched fan-back top (0.800 m peak at center, 0.768 m at sleeves) & gentle bottom arch (0.598 m center -> 0.202 m height)
+        const topArchYM = 0.7972 - 0.0292 * u * u;
+        const botArchYM = 0.5980 - 0.0120 * u * u;
+        // Horizontal lumbar curve (6.6 cm deep pocket at u = 0, 0 at u = ±1 where it joins the side sleeves)
+        const curveSagittaM = 0.066 * (1 - u * u);
+        // Horizontal normal component from d(curveSagitta)/dx
+        const dzDx = (-2 * 0.066 * u) / halfSpanXM;
+
+        for (let j = 0; j < loopCount; j++) {
+          const { v, side, rim } = vSteps[j];
+          const baseYM = botArchYM + v * (topArchYM - botArchYM);
+          const baseZM = mainLegZM(baseYM) - curveSagittaM;
+          // Raised perimeter rim swells half-thickness from 3.8 mm panel core to 7.8 mm rounded bead
+          const halfThickM = 0.0038 + 0.0040 * rim;
+          const crestLiftM = v > 0.99 ? 0.0028 : (v < 0.01 ? -0.0022 : 0);
+
+          const offX = side * halfThickM * (-dzDx * 0.38);
+          const offY = side * halfThickM * nFrontY + crestLiftM;
+          const offZ = side * halfThickM * nFrontZ;
+
+          panelPos.push((xM + offX) * sx, (baseYM + offY) * sy, (baseZM + offZ) * sz);
+        }
+      }
+
+      const panelIndices = [];
+      for (let i = 0; i < cols; i++) {
+        const aBase = i * loopCount;
+        const bBase = (i + 1) * loopCount;
+        for (let j = 0; j < loopCount - 1; j++) {
+          const a0 = aBase + j, a1 = aBase + j + 1;
+          const b0 = bBase + j, b1 = bBase + j + 1;
+          panelIndices.push(a0, b0, a1, b0, b1, a1);
+        }
+      }
+      const panelGeo = new THREE.BufferGeometry();
+      panelGeo.setAttribute('position', new THREE.Float32BufferAttribute(panelPos, 3));
+      panelGeo.setIndex(panelIndices);
+      panelGeo.computeVertexNormals();
+
+      const parts = [{ geo: panelGeo, matrix: new THREE.Matrix4() }];
+
+      // Wrap-around molded plastic side sleeves covering the top of the left & right front-to-top tubes
+      const axisVec = new THREE.Vector3(0, 0.774 * sy, (-0.146 - 0.156) * sz).normalize();
+      const n1 = new THREE.Vector3(1, 0, 0);
+      const n2 = new THREE.Vector3().crossVectors(axisVec, n1).normalize();
+      const radSegs = 14;
+      const sleeveRings = [
+        { yM: 0.583, rM: 0.0102 },
+        { yM: 0.585, rM: 0.0170 },
+        { yM: 0.596, rM: 0.0165 },
+        { yM: 0.764, rM: 0.0164 },
+        { yM: 0.773, rM: 0.0132 },
+        { yM: 0.777, rM: 0.0000 }
+      ];
+      const sRingCount = sleeveRings.length;
+
+      for (const sign of [-1, 1]) {
+        const sPos = [];
+        const cx = sign * halfSpanXM * sx;
+        for (let i = 0; i <= radSegs; i++) {
+          const alpha = (i / radSegs) * Math.PI * 2;
+          const ca = Math.cos(alpha), sa = Math.sin(alpha);
+          for (let j = 0; j < sRingCount; j++) {
+            const { yM, rM } = sleeveRings[j];
+            const cy = yM * sy;
+            const cz = mainLegZM(yM) * sz;
+            const rx = rM * sx, ryz = rM * ((sy + sz) * 0.5);
+            sPos.push(
+              cx + rx * ca * n1.x + ryz * sa * n2.x,
+              cy + rx * ca * n1.y + ryz * sa * n2.y,
+              cz + rx * ca * n1.z + ryz * sa * n2.z
+            );
+          }
+        }
+        const sIdx = [];
+        for (let i = 0; i < radSegs; i++) {
+          const aBase = i * sRingCount;
+          const bBase = (i + 1) * sRingCount;
+          for (let j = 0; j < sRingCount - 1; j++) {
+            const a0 = aBase + j, a1 = aBase + j + 1;
+            const b0 = bBase + j, b1 = bBase + j + 1;
+            sIdx.push(a0, b0, a1, b0, b1, a1);
+          }
+        }
+        const sleeveGeo = new THREE.BufferGeometry();
+        sleeveGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+        sleeveGeo.setIndex(sIdx);
+        sleeveGeo.computeVertexNormals();
+        parts.push({ geo: sleeveGeo, matrix: new THREE.Matrix4() });
+      }
+
+      const merged = mergeStaticParts(parts);
+      for (const p of parts) p.geo.dispose();
+      return merged;
+    }
+
+    const MAX_CHAIR_INSTANCES = 256;
     function chairMoldGeometry(w,d) {
       const id=w.toFixed(3)+':'+d.toFixed(3);
       if(chairMolds.has(id))return chairMolds.get(id);
-      // Seat plan: slightly tapered at the back with a rounded front edge.
-      const halfW=w*.45,front=d*.38,rear=d*.34;
-      const rounding=Math.min(.19,halfW*.25);
-      // Shape Y maps to minus world Z after rotation.
-      const seatShape=new THREE.Shape();
-      seatShape.moveTo(-halfW+.07,rear);
-      seatShape.lineTo(halfW-.07,rear);
-      seatShape.quadraticCurveTo(halfW,rear,halfW,rear-.09);
-      seatShape.lineTo(halfW,-front+rounding);
-      seatShape.quadraticCurveTo(halfW,-front,halfW-rounding,-front);
-      seatShape.lineTo(-halfW+rounding,-front);
-      seatShape.quadraticCurveTo(-halfW,-front,-halfW,-front+rounding);
-      seatShape.lineTo(-halfW,rear-.09);
-      seatShape.quadraticCurveTo(-halfW,rear,-halfW+.07,rear);
-      const seatGeometry=new THREE.ExtrudeGeometry(seatShape,{
-        depth:.115,steps:1,curveSegments:5,
-        bevelEnabled:true,bevelThickness:.013,bevelSize:.018,bevelSegments:2
-      });
-      seatGeometry.rotateX(-Math.PI/2);
-      // Backrest curves at the top, corners and the bottom scallop.
-      const backWidth=w*.90,halfBack=backWidth/2;
-      const backShape=new THREE.Shape();
-      backShape.moveTo(-halfBack+.12,-.30);
-      backShape.quadraticCurveTo(-halfBack,-.28,-halfBack,-.16);
-      backShape.lineTo(-halfBack+.02,.20);
-      backShape.quadraticCurveTo(-halfBack+.02,.31,-halfBack+.18,.34);
-      backShape.quadraticCurveTo(0,.405,halfBack-.18,.34);
-      backShape.quadraticCurveTo(halfBack-.02,.31,halfBack-.02,.20);
-      backShape.lineTo(halfBack,-.16);
-      backShape.quadraticCurveTo(halfBack,-.28,halfBack-.12,-.30);
-      backShape.quadraticCurveTo(0,-.355,-halfBack+.12,-.30);
-      const backGeometry=new THREE.ExtrudeGeometry(backShape,{
-        depth:.067,steps:1,curveSegments:6,
-        bevelEnabled:true,bevelThickness:.012,bevelSize:.017,bevelSegments:2
-      });
-      chairMolds.set(id,{seatGeometry,backGeometry});
-      return {seatGeometry,backGeometry};
-    }
-    function makeChair(group,w,d) {
-      addContactShadow(group, w * 1.15, d * 1.15);
-      const {seatGeometry,backGeometry}=chairMoldGeometry(w,d);
-      const halfFrame=w*.355,halfRear=w*.345;
-      const zFront=d*.405,zBack=-d*.405;
-      const seat=new THREE.Mesh(seatGeometry,white);
-      seat.position.y=1.49;
-      seat.castShadow=true;seat.receiveShadow=true;
-      group.add(seat);
-      const back=new THREE.Mesh(backGeometry,plastic);
-      back.position.set(0,2.47,-d*.37);
-      back.rotation.x=-.15;
-      back.castShadow=true;back.receiveShadow=true;
-      group.add(back);
-      for(const sign of [-1,1]){
-        const x=sign*halfFrame,rx=sign*halfRear;
-        // Main tubular uprights extend through the seat to front feet.
-        const frontFoot=[x,.065,zFront];
-        const seatHinge=[x,1.50,-d*.065];
-        const backTop=[x,2.81,-d*.45];
-        chairTube(group,frontFoot,seatHinge,.043);
-        chairTube(group,seatHinge,backTop,.043);
-        // Hinged legs angle back to create the characteristic side X.
-        const rearFoot=[rx,.065,zBack];
-        const rearHinge=[rx,1.51,d*.23];
-        chairTube(group,rearFoot,rearHinge,.041);
-        chairTube(group,[x,1.46,-d*.30],[x,1.46,d*.33],.033);
-        // Rubber/polymer end caps on each foot.
-        chairTube(group,[x,.025,zFront],[x,.14,zFront-.016],.056,chairFeet);
-        chairTube(group,[rx,.025,zBack],[rx,.14,zBack+.016],.056,chairFeet);
-        chairTube(group,[x,1.41,d*.11],[rx,.69,-d*.20],.030,darkMetal);
-        const hinge=cylinder(group,.072,.072,.045,darkMetal,x,1.44,d*.18,12);
-        hinge.rotation.z=Math.PI/2;
+
+      // Exact SI scaling: when w = 0.45 * M_TO_FT and d = 0.47 * M_TO_FT, sx = sy = sz = M_TO_FT
+      const sx = w / 0.45;
+      const sz = d / 0.47;
+      const sy = M_TO_FT * ((w / (0.45 * M_TO_FT) + d / (0.47 * M_TO_FT)) * 0.5);
+
+      const mainLegZM = (yM) => 0.156 - (yM / 0.774) * (0.156 - (-0.146));
+      const rearLegZM = (yM) => -0.2215 + (yM / 0.452) * (-0.0204 - (-0.2215));
+
+      // 1. Molded satin polypropylene parts: contoured waterfall-front seat + wide curved fan-backrest
+      const seatGeo = buildContouredSeatGeometry(sx, sy, sz);
+      const backGeo = buildFanBackrestGeometry(mainLegZM, sx, sy, sz);
+      const plasticGeo = mergeStaticParts([
+        { geo: seatGeo, matrix: new THREE.Matrix4() },
+        { geo: backGeo, matrix: new THREE.Matrix4() }
+      ]);
+      seatGeo.dispose();
+      backGeo.dispose();
+
+      // 2. Tubular light-gray/white powder-coated steel A-frame (#dcdfe4)
+      const frameParts = [];
+      const unitCyl12 = new THREE.CylinderGeometry(1, 1, 1, 12);
+      const unitCyl8 = new THREE.CylinderGeometry(1, 1, 1, 8);
+      const bracketChannelGeo = new THREE.BoxGeometry(0.011 * sx, 0.013 * sy, 0.304 * sz);
+
+      const rMainX = 0.0098 * sx, rMainZ = 0.0098 * sz;
+      const rRearX = 0.0094 * sx, rRearZ = 0.0094 * sz;
+      const rBarX = 0.0080 * sx, rBarZ = 0.0080 * sz;
+
+      for (const sign of [-1, 1]) {
+        const xMain = sign * 0.203 * sx;
+        const xRear = sign * 0.184 * sx;
+
+        // Main front-to-top tube angled backward into the backrest side sleeve
+        frameParts.push({
+          geo: unitCyl12,
+          matrix: tubeMatrix(
+            [xMain, 0.014 * sy, mainLegZM(0.014) * sz],
+            [xMain, 0.768 * sy, mainLegZM(0.768) * sz],
+            rMainX, rMainZ
+          )
+        });
+
+        // Rear leg pivoting at mid-height (y = 0.452 m) and angling backward
+        frameParts.push({
+          geo: unitCyl12,
+          matrix: tubeMatrix(
+            [xRear, 0.014 * sy, rearLegZM(0.014) * sz],
+            [xRear, 0.458 * sy, rearLegZM(0.458) * sz],
+            rRearX, rRearZ
+          )
+        });
+
+        // Side A-frame pivot boss / rivet connecting main tube & rear leg at y = 0.452 m
+        frameParts.push({
+          geo: unitCyl8,
+          matrix: tubeMatrix(
+            [sign * 0.175 * sx, 0.452 * sy, mainLegZM(0.452) * sz],
+            [sign * 0.214 * sx, 0.452 * sy, mainLegZM(0.452) * sz],
+            0.0105 * sy, 0.0105 * sz
+          )
+        });
+
+        // Under-seat formed steel support channel + diagonal folding support link + lateral mounting tab
+        frameParts.push({
+          geo: bracketChannelGeo,
+          matrix: posMatrix(sign * 0.171 * sx, 0.418 * sy, 0.018 * sz)
+        });
+        frameParts.push({
+          geo: unitCyl8,
+          matrix: tubeMatrix(
+            [sign * 0.193 * sx, 0.362 * sy, mainLegZM(0.362) * sz],
+            [sign * 0.173 * sx, 0.416 * sy, 0.142 * sz],
+            0.0062 * sx, 0.0062 * sz
+          )
+        });
+        frameParts.push({
+          geo: unitCyl8,
+          matrix: tubeMatrix(
+            [sign * 0.168 * sx, 0.418 * sy, mainLegZM(0.418) * sz],
+            [sign * 0.204 * sx, 0.418 * sy, mainLegZM(0.418) * sz],
+            0.0075 * sy, 0.0075 * sz
+          )
+        });
+
+        // Subtle side rivet caps on outer backrest wrap-around sleeves (reaching exact x = ±0.2250 m -> 0.450 m overall width)
+        for (const yRiv of [0.635, 0.722]) {
+          frameParts.push({
+            geo: unitCyl8,
+            matrix: tubeMatrix(
+              [sign * 0.2185 * sx, yRiv * sy, mainLegZM(yRiv) * sz],
+              [sign * 0.2250 * sx, yRiv * sy, mainLegZM(yRiv) * sz],
+              0.0046 * sy, 0.0046 * sz
+            )
+          });
+        }
       }
-      // Cross rails give a legible, accurate silhouette even in grouped rows.
-      chairTube(group,[-halfFrame,.45,d*.265],[halfFrame,.45,d*.265],.032);
-      chairTube(group,[-halfRear,.35,-d*.29],[halfRear,.35,-d*.29],.032);
-      chairTube(group,[-halfFrame,1.42,-d*.23],[halfFrame,1.42,-d*.23],.025);
+
+      // Straight horizontal cross-stretcher bar between front legs at y = 0.180 m off the floor
+      frameParts.push({
+        geo: unitCyl12,
+        matrix: tubeMatrix(
+          [-0.203 * sx, 0.180 * sy, mainLegZM(0.180) * sz],
+          [0.203 * sx, 0.180 * sy, mainLegZM(0.180) * sz],
+          rBarX, rBarZ
+        )
+      });
+
+      // Front & rear under-seat support crossbars
+      frameParts.push({
+        geo: unitCyl8,
+        matrix: tubeMatrix(
+          [-0.173 * sx, 0.415 * sy, 0.156 * sz],
+          [0.173 * sx, 0.415 * sy, 0.156 * sz],
+          0.0072 * sy, 0.0072 * sz
+        )
+      });
+      frameParts.push({
+        geo: unitCyl8,
+        matrix: tubeMatrix(
+          [-0.173 * sx, 0.417 * sy, -0.128 * sz],
+          [0.173 * sx, 0.417 * sy, -0.128 * sz],
+          0.0072 * sy, 0.0072 * sz
+        )
+      });
+
+      // Curved U-shaped rear stabilizer tube connecting the two rear legs near the bottom
+      const uTopYM = 0.168;
+      const uBotYM = 0.092;
+      const uHalfSpanM = 0.184;
+      const uBendRM = 0.048;
+      const uPoints = [];
+      uPoints.push([-uHalfSpanM * sx, uTopYM * sy, rearLegZM(uTopYM) * sz]);
+      const bendSteps = 6;
+      for (let b = 0; b <= bendSteps; b++) {
+        const ang = (b / bendSteps) * (Math.PI * 0.5);
+        const xM = -(uHalfSpanM - uBendRM) - uBendRM * Math.cos(ang);
+        const yM = (uBotYM + uBendRM) - uBendRM * Math.sin(ang);
+        uPoints.push([xM * sx, yM * sy, rearLegZM(yM) * sz]);
+      }
+      for (let b = 0; b <= bendSteps; b++) {
+        const ang = (b / bendSteps) * (Math.PI * 0.5);
+        const xM = (uHalfSpanM - uBendRM) + uBendRM * Math.sin(ang);
+        const yM = (uBotYM + uBendRM) - uBendRM * Math.cos(ang);
+        uPoints.push([xM * sx, yM * sy, rearLegZM(yM) * sz]);
+      }
+      uPoints.push([uHalfSpanM * sx, uTopYM * sy, rearLegZM(uTopYM) * sz]);
+      const uStabilizerGeo = buildSweptTubeGeometry(uPoints, 0.0080 * ((sx + sy + sz) / 3), 10);
+      frameParts.push({ geo: uStabilizerGeo, matrix: new THREE.Matrix4() });
+
+      const frameGeo = mergeStaticParts(frameParts);
+      unitCyl12.dispose();
+      unitCyl8.dispose();
+      bracketChannelGeo.dispose();
+      uStabilizerGeo.dispose();
+
+      // 3. Four angled non-slip rubber foot caps resting flush at y = 0.000 m (#c8ccd2)
+      const frontSlope = (-0.146 - 0.156) / 0.774;
+      const rearSlope = (-0.0204 - (-0.2215)) / 0.452;
+      const capGeos = [
+        buildFlushFootCapGeometry(-0.203, 0.156, frontSlope, sx, sy, sz, 0.036, 0.0135, 0.0118),
+        buildFlushFootCapGeometry(0.203, 0.156, frontSlope, sx, sy, sz, 0.036, 0.0135, 0.0118),
+        buildFlushFootCapGeometry(-0.184, -0.2215, rearSlope, sx, sy, sz, 0.036, 0.0135, 0.0115),
+        buildFlushFootCapGeometry(0.184, -0.2215, rearSlope, sx, sy, sz, 0.036, 0.0135, 0.0115)
+      ];
+      const capsGeo = mergeStaticParts(capGeos.map((geo) => ({ geo, matrix: new THREE.Matrix4() })));
+      for (const g of capGeos) g.dispose();
+
+      const shadowGeo = new THREE.PlaneGeometry(w * 1.14, d * 1.14);
+      shadowGeo.rotateX(-Math.PI / 2);
+      shadowGeo.translate(0, 0.022, 0);
+
+      // Shared InstancedMesh batch so 64-100+ chairs render in 4 main + 2 shadow draw calls total!
+      const plasticInst = new THREE.InstancedMesh(plasticGeo, chairPolypropylene, MAX_CHAIR_INSTANCES);
+      plasticInst.castShadow = true;
+      plasticInst.receiveShadow = true;
+      plasticInst.frustumCulled = false;
+      plasticInst.count = 0;
+      plasticInst.visible = false;
+      plasticInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      const frameInst = new THREE.InstancedMesh(frameGeo, chairFrameSteel, MAX_CHAIR_INSTANCES);
+      frameInst.castShadow = true;
+      frameInst.receiveShadow = true;
+      frameInst.frustumCulled = false;
+      frameInst.count = 0;
+      frameInst.visible = false;
+      frameInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      const capsInst = new THREE.InstancedMesh(capsGeo, chairRubberCaps, MAX_CHAIR_INSTANCES);
+      capsInst.castShadow = false;
+      capsInst.receiveShadow = true;
+      capsInst.frustumCulled = false;
+      capsInst.count = 0;
+      capsInst.visible = false;
+      capsInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      const shadowInst = new THREE.InstancedMesh(shadowGeo, aoShadowMat, MAX_CHAIR_INSTANCES);
+      shadowInst.renderOrder = 1;
+      shadowInst.frustumCulled = false;
+      shadowInst.count = 0;
+      shadowInst.visible = false;
+      shadowInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+      scene.add(plasticInst, frameInst, capsInst, shadowInst);
+
+      plasticGeo.computeBoundingBox();
+      frameGeo.computeBoundingBox();
+      capsGeo.computeBoundingBox();
+      const bounds = plasticGeo.boundingBox.clone()
+        .union(frameGeo.boundingBox)
+        .union(capsGeo.boundingBox);
+
+      const cached = {
+        plasticGeo, frameGeo, capsGeo, shadowGeo,
+        plasticInst, frameInst, capsInst, shadowInst,
+        bounds
+      };
+      chairMolds.set(id, cached);
+      return cached;
+    }
+
+    function makeChair(group,w,d) {
+      // Warm/ensure the shared InstancedMesh batch for (w, d); per-chair Group
+      // stays lightweight to host its individual selection overlay & outline rim.
+      chairMoldGeometry(w, d);
     }
 
     // 60" Round Table (Lifetime Commercial): 1.524 m Ø, 0.74 m H, 0.055 m top thickness,
@@ -976,6 +1458,30 @@ if (canvas) {
       depthWrite: false,
       side: THREE.DoubleSide
     });
+    const rimGoldSelectMat = new THREE.LineBasicMaterial({
+      color: 0xc49342,
+      transparent: true,
+      opacity: 0.96,
+      depthTest: false
+    });
+    const rimClashSelectMat = new THREE.LineBasicMaterial({
+      color: 0xc54e46,
+      transparent: true,
+      opacity: 0.96,
+      depthTest: false
+    });
+
+    const rectSelectionMolds = new Map();
+    function getRectSelectionGeometries(w, d) {
+      const key = w.toFixed(3) + ':' + d.toFixed(3);
+      if (rectSelectionMolds.has(key)) return rectSelectionMolds.get(key);
+      const overlayGeo = new THREE.PlaneGeometry(w + 0.28, d + 0.28);
+      overlayGeo.rotateX(-Math.PI / 2);
+      const rimGeo = new THREE.EdgesGeometry(getBox(w, 0.012, d));
+      const cached = { overlayGeo, rimGeo };
+      rectSelectionMolds.set(key, cached);
+      return cached;
+    }
 
     const models=new Map();
     function makeModel(o){
@@ -989,23 +1495,17 @@ if (canvas) {
       else makeRectangle(group,w,d);
 
       const isRound = o.kind === 'round';
-      const roundSel = isRound ? getRoundSelectionGeometries(w) : null;
-      const overlayGeo = isRound ? roundSel.overlayGeo : new THREE.PlaneGeometry(w+.28,d+.28);
-      const overlay = new THREE.Mesh(overlayGeo, sharedOverlayMat);
-      if (!isRound) overlay.rotation.x = -Math.PI / 2;
+      const selGeos = isRound ? getRoundSelectionGeometries(w) : getRectSelectionGeometries(w, d);
+      const overlay = new THREE.Mesh(selGeos.overlayGeo, sharedOverlayMat);
       overlay.position.y=.075;
       overlay.visible=false;
       overlay.renderOrder=2;
       group.add(overlay);
 
-      const rimGeo = isRound ? roundSel.rimGeo : new THREE.EdgesGeometry(getBox(w,.012,d));
-      const rim=new THREE.LineSegments(
-        rimGeo,
-        new THREE.LineBasicMaterial({color:0xc49342,transparent:true,opacity:.96,depthTest:false})
-      );
+      const rim=new THREE.LineSegments(selGeos.rimGeo, rimGoldSelectMat);
       rim.position.y=.088;rim.visible=false;rim.renderOrder=3;group.add(rim);
       scene.add(group);
-      return {group,overlay,rim,canopyMats,clearance,sharedSelectionGeo:isRound,kind:o.kind,w,d};
+      return {group,overlay,rim,canopyMats,clearance,sharedSelectionGeo:true,kind:o.kind,w,d};
     }
 
     function disposeEntry(entry) {
@@ -1014,11 +1514,46 @@ if (canvas) {
         entry.overlay.geometry.dispose();
         entry.rim.geometry.dispose();
       }
-      entry.rim.material.dispose();
       if (entry.canopyMats) {
         entry.canopyMats.roofMatA.dispose();
         entry.canopyMats.roofMatB.dispose();
         entry.canopyMats.valanceMat.dispose();
+      }
+    }
+
+    const instPos = new THREE.Vector3();
+    const instQuat = new THREE.Quaternion();
+    const instScale = new THREE.Vector3(1, 1, 1);
+    const instMat = new THREE.Matrix4();
+
+    function syncChairInstances(allItems) {
+      for (const mold of chairMolds.values()) {
+        mold._writeIndex = 0;
+      }
+      for (const o of allItems) {
+        if (o.kind !== 'chair') continue;
+        const cw = Math.max(0.5, Number(o.w) || 2);
+        const cd = Math.max(0.5, Number(o.d) || 2);
+        const mold = chairMoldGeometry(cw, cd);
+        const idx = mold._writeIndex;
+        if (idx >= MAX_CHAIR_INSTANCES) continue;
+        instPos.set(o.x, 0, o.z);
+        instQuat.setFromAxisAngle(chairUnitUp, (-o.r * Math.PI) / 180);
+        instMat.compose(instPos, instQuat, instScale);
+        mold.plasticInst.setMatrixAt(idx, instMat);
+        mold.frameInst.setMatrixAt(idx, instMat);
+        mold.capsInst.setMatrixAt(idx, instMat);
+        mold.shadowInst.setMatrixAt(idx, instMat);
+        mold._writeIndex = idx + 1;
+      }
+      for (const mold of chairMolds.values()) {
+        const count = mold._writeIndex || 0;
+        const vis = count > 0;
+        for (const inst of [mold.plasticInst, mold.frameInst, mold.capsInst, mold.shadowInst]) {
+          inst.count = count;
+          inst.visible = vis;
+          if (vis) inst.instanceMatrix.needsUpdate = true;
+        }
       }
     }
 
@@ -1048,7 +1583,7 @@ if (canvas) {
         entry.group.rotation.y=-o.r*Math.PI/180;
         entry.overlay.visible=!!o.selected;
         entry.rim.visible=!!(o.selected||o.bad);
-        entry.rim.material.color.setHex(o.bad?0xc54e46:0xc49342);
+        entry.rim.material = o.bad ? rimClashSelectMat : rimGoldSelectMat;
         if (entry.clearance) {
           entry.clearance.visible = showClearance;
         }
@@ -1075,6 +1610,7 @@ if (canvas) {
           models.delete(key);
         }
       }
+      syncChairInstances(data.items);
       const v=data.view,cos=Math.cos(v.elev);
       camera.position.set(
         v.cx+Math.sin(v.yaw)*cos*v.dist,
@@ -1093,6 +1629,19 @@ if (canvas) {
     window.Regal3D={
       ready:true,
       metrics:LIFETIME_ROUND_60_METRICS,
+      chairMetrics:FOLDING_CHAIR_METRICS,
+      getChairBounds(w = FOLDING_CHAIR_METRICS.widthFeet, d = FOLDING_CHAIR_METRICS.depthFeet){
+        const { bounds } = chairMoldGeometry(w, d);
+        return {
+          minMeters: { x: bounds.min.x / M_TO_FT, y: bounds.min.y / M_TO_FT, z: bounds.min.z / M_TO_FT },
+          maxMeters: { x: bounds.max.x / M_TO_FT, y: bounds.max.y / M_TO_FT, z: bounds.max.z / M_TO_FT },
+          sizeMeters: {
+            width: (bounds.max.x - bounds.min.x) / M_TO_FT,
+            height: (bounds.max.y - bounds.min.y) / M_TO_FT,
+            depth: (bounds.max.z - bounds.min.z) / M_TO_FT
+          }
+        };
+      },
       getStats(){
         return {
           drawCalls: renderer.info.render.calls,

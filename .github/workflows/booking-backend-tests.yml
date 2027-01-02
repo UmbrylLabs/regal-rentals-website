@@ -93,6 +93,8 @@ jobs:
         run: node tests/test_planner_3d.mjs
       - name: Test 60-inch Lifetime Commercial round table 3D model and quote flow
         run: node tests/test_lifetime_round_table.mjs
+      - name: Test commercial white plastic event folding chair 3D model and caching
+        run: node tests/test_folding_chair_3d.mjs
       - name: Test central contact and social media system
         run: node tests/test_contact_and_socials.mjs
       - name: Test past-booking admin updates and item-only liability waivers
